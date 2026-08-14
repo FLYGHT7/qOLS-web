@@ -1,0 +1,25 @@
+{
+  "type": "FeatureCollection",
+  "crs": { "type": "name", "properties": { "name": "urn:ogc:def:crs:EPSG::32618" }},
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [991500, 556000, 2548],
+          [991500, 558800, 2548]
+        ]
+      },
+      "properties": { "name": "runway" }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [991500, 558800, 2548]
+      },
+      "properties": { "name": "threshold" }
+    }
+  ]
+}

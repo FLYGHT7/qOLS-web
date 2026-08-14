@@ -1,0 +1,435 @@
+import { useEffect, useRef, useState } from 'react'
+import * as Cesium from 'cesium'
+import { useSurfaceStore } from '@/store/surfaceStore'
+import { useLayerStore } from '@/store/layerStore'
+import { useDrawStore } from '@/store/drawStore'
+import { useGeometryLayerStore } from '@/store/geometryLayerStore'
+import { useBasemapStore, BASEMAP_TILE_URLS } from '@/store/basemapStore'
+import { useBuildingStore } from '@/store/buildingStore'
+import type { SurfaceType } from '@/types/surfaces'
+import { syncSurfaceEntities, clearEntitiesByType, SURFACE_TYPE_PROP, ENTITY_TYPE_PROP } from './cesiumSurfaces'
+import { layerStyles, LAYER_ORDER } from './layerStyles'
+import MapLegend from '@/components/MapLegend'
+
+export default function MapView({ className }: { className?: string }) {
+  const containerRef = useRef<HTMLDivElement>(null)
+  const viewerRef = useRef<Cesium.Viewer | null>(null)
+  const buildingTilesetRef = useRef<Cesium.Cesium3DTileset | null>(null)
+  const clickHandlerRef = useRef<Cesium.ScreenSpaceEventHandler | null>(null)
+
+  const results = useSurfaceStore((s) => s.results)
+  const visibility = useSurfaceStore((s) => s.visibility)
+  const wkid = useLayerStore((s) => s.spatialReferenceWkid)
+
+  type Popup = { x: number; y: number; label: string; surfaceType: SurfaceType }
+  const [popup, setPopup] = useState<Popup | null>(null)
+
+  const drawMode = useDrawStore((s) => s.mode)
+  const pendingStart = useDrawStore((s) => s.pendingStart)
+  const { runways, thresholds, selectedRunwayId, selectedThresholdId } = useGeometryLayerStore()
+  const { addRunway, addThreshold } = useGeometryLayerStore()
+  const { setMode, setPendingStart } = useDrawStore()
+
+  const basemap = useBasemapStore((s) => s.basemap)
+  const projection = useBasemapStore((s) => s.projection)
+  const setProjection = useBasemapStore((s) => s.setProjection)
+
+  const buildingEnabled = useBuildingStore((s) => s.enabled)
+  const toggleBuildings = useBuildingStore((s) => s.toggleEnabled)
+
+  const ionToken = import.meta.env.VITE_CESIUM_ION_TOKEN as string | undefined
+
+  // ── Mount ──────────────────────────────────────────────────────────────
+  useEffect(() => {
+    if (!containerRef.current || viewerRef.current) return
+
+    // Each Cesium instance needs a FRESH div. When viewer.destroy() terminates
+    // WebGL contexts and workers, the container div is left in a dirty state.
+    // React StrictMode remounts this effect immediately, and Cesium trying to
+    // initialize inside the same container causes InvalidStateError (workers
+    // not yet fully terminated). Creating a new child div avoids this.
+    const cesiumDiv = document.createElement('div')
+    cesiumDiv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%'
+    containerRef.current.appendChild(cesiumDiv)
+
+    if (ionToken) Cesium.Ion.defaultAccessToken = ionToken
+
+    const viewer = new Cesium.Viewer(cesiumDiv, {
+      animation: false,
+      baseLayerPicker: false,
+      fullscreenButton: false,
+      geocoder: false,
+      homeButton: false,
+      infoBox: false,
+      sceneModePicker: false,
+      selectionIndicator: false,
+      timeline: false,
+      navigationHelpButton: false,
+      baseLayer: false,
+    })
+
+    // Add CARTO dark as the first (and only) base imagery layer
+    const cfg = BASEMAP_TILE_URLS['dark']
+    viewer.imageryLayers.addImageryProvider(
+      new Cesium.UrlTemplateImageryProvider({
+        url: cfg.url,
+        subdomains: cfg.subdomains,
+        credit: new Cesium.Credit('© CARTO © OpenStreetMap contributors'),
+        maximumLevel: 19,
+      }),
+    )
+
+    ;(viewer.cesiumWidget.creditContainer as HTMLElement).style.display = 'none'
+
+    // Remap controls to match MapLibre's conventions:
+    //   Left drag  → pan/rotate  (Cesium default)
+    //   Right drag → TILT        (MapLibre default — override Cesium's zoom)
+    //   Scroll     → zoom        (both)
+    const ctrl = viewer.scene.screenSpaceCameraController
+    ctrl.tiltEventTypes = [
+      Cesium.CameraEventType.RIGHT_DRAG,
+      Cesium.CameraEventType.PINCH,
+      { eventType: Cesium.CameraEventType.LEFT_DRAG, modifier: Cesium.KeyboardEventModifier.CTRL },
+    ]
+    ctrl.zoomEventTypes = [
+      Cesium.CameraEventType.WHEEL,
+      Cesium.CameraEventType.PINCH,
+    ]
+    ctrl.rotateEventTypes = [Cesium.CameraEventType.LEFT_DRAG]
+
+    viewer.camera.setView({
+      destination: Cesium.Cartesian3.fromDegrees(-74, 4.5, 5_000_000),
+    })
+
+    if (ionToken) {
+      viewer.scene.setTerrain(Cesium.Terrain.fromWorldTerrain())
+    }
+
+    viewerRef.current = viewer
+
+    return () => {
+      viewer.destroy()
+      viewerRef.current = null
+      cesiumDiv.remove()
+    }
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ── Basemap sync ───────────────────────────────────────────────────────
+  useEffect(() => {
+    const viewer = viewerRef.current
+    if (!viewer) return
+    const cfg = BASEMAP_TILE_URLS[basemap]
+    viewer.imageryLayers.removeAll()
+    viewer.imageryLayers.addImageryProvider(
+      new Cesium.UrlTemplateImageryProvider({
+        url: cfg.url,
+        subdomains: cfg.subdomains,
+        credit: new Cesium.Credit('© CARTO © OpenStreetMap contributors'),
+        maximumLevel: 19,
+      }),
+    )
+  }, [basemap])
+
+  // ── Globe / 2D projection toggle ───────────────────────────────────────
+  // 3D Tilesets (OSM Buildings) cannot render in SCENE2D — block the morph.
+  useEffect(() => {
+    const viewer = viewerRef.current
+    if (!viewer) return
+    if (projection === 'globe' || buildingEnabled) {
+      viewer.scene.morphTo3D(0.5)
+    } else {
+      viewer.scene.morphTo2D(0.5)
+    }
+  }, [projection, buildingEnabled])
+
+  // ── Cursor for draw mode ──────────────────────────────────────────────
+  useEffect(() => {
+    const viewer = viewerRef.current
+    if (!viewer) return
+    viewer.scene.canvas.style.cursor = drawMode !== 'none' ? 'crosshair' : ''
+  }, [drawMode])
+
+  // ── OLS surfaces sync ──────────────────────────────────────────────────
+  useEffect(() => {
+    const viewer = viewerRef.current
+    if (!viewer) return
+
+    LAYER_ORDER.forEach((type: SurfaceType) => {
+      syncSurfaceEntities(viewer, type, results[type] ?? [], visibility[type] ?? true, wkid)
+    })
+
+    const hasSurfaces = viewer.entities.values.some(
+      (e) => e.properties?.getValue(Cesium.JulianDate.now())?.[SURFACE_TYPE_PROP] !== undefined,
+    )
+    if (hasSurfaces) {
+      viewer.zoomTo(viewer.entities).catch(() => {/* ignore */})
+    }
+  }, [results, visibility, wkid])
+
+  // ── Runway / threshold entities sync ──────────────────────────────────
+  useEffect(() => {
+    const viewer = viewerRef.current
+    if (!viewer) return
+
+    clearEntitiesByType(viewer, 'runway')
+    clearEntitiesByType(viewer, 'threshold')
+
+    for (const rwy of runways) {
+      const selected = rwy.id === selectedRunwayId
+      const color = selected ? Cesium.Color.YELLOW : Cesium.Color.fromCssColorString('#9ca3af')
+      viewer.entities.add({
+        properties: { [ENTITY_TYPE_PROP]: 'runway', id: rwy.id },
+        polyline: {
+          positions: [
+            Cesium.Cartesian3.fromDegrees(rwy.start.lng, rwy.start.lat),
+            Cesium.Cartesian3.fromDegrees(rwy.end.lng, rwy.end.lat),
+          ],
+          width: selected ? 6 : 4,
+          material: new Cesium.PolylineOutlineMaterialProperty({
+            color,
+            outlineColor: color.withAlpha(0.3),
+            outlineWidth: 4,
+          }),
+          clampToGround: true,
+        },
+      })
+    }
+
+    for (const thr of thresholds) {
+      const selected = thr.id === selectedThresholdId
+      viewer.entities.add({
+        properties: { [ENTITY_TYPE_PROP]: 'threshold', id: thr.id },
+        position: Cesium.Cartesian3.fromDegrees(thr.position.lng, thr.position.lat),
+        point: {
+          pixelSize: 12,
+          color: selected ? Cesium.Color.fromCssColorString('#3b82f6') : Cesium.Color.fromCssColorString('#6b7280'),
+          outlineColor: Cesium.Color.WHITE,
+          outlineWidth: 2,
+          heightReference: Cesium.HeightReference.CLAMP_TO_GROUND,
+        },
+      })
+    }
+  }, [runways, thresholds, selectedRunwayId, selectedThresholdId])
+
+  // ── Pending draw point ────────────────────────────────────────────────
+  useEffect(() => {
+    const viewer = viewerRef.current
+    if (!viewer) return
+
+    clearEntitiesByType(viewer, 'pending')
+
+    if (pendingStart) {
+      viewer.entities.add({
+        properties: { [ENTITY_TYPE_PROP]: 'pending' },
+        position: Cesium.Cartesian3.fromDegrees(pendingStart.lng, pendingStart.lat),
+        point: {
+          pixelSize: 12,
+          color: Cesium.Color.fromCssColorString('#22c55e'),
+          outlineColor: Cesium.Color.WHITE,
+          outlineWidth: 2,
+          heightReference: Cesium.HeightReference.CLAMP_TO_GROUND,
+        },
+      })
+    }
+  }, [pendingStart])
+
+  // ── Click / draw handler ───────────────────────────────────────────────
+  useEffect(() => {
+    const viewer = viewerRef.current
+    if (!viewer) return
+
+    clickHandlerRef.current?.destroy()
+
+    const handler = new Cesium.ScreenSpaceEventHandler(viewer.scene.canvas)
+
+    handler.setInputAction((e: { position: Cesium.Cartesian2 }) => {
+      // Resolve globe position for draw modes
+      const ray = viewer.camera.getPickRay(e.position)
+      const globePos = ray ? viewer.scene.globe.pick(ray, viewer.scene) : undefined
+      const carto = globePos ? Cesium.Cartographic.fromCartesian(globePos) : undefined
+      const lng = carto ? Cesium.Math.toDegrees(carto.longitude) : null
+      const lat = carto ? Cesium.Math.toDegrees(carto.latitude) : null
+
+      const { mode, pendingStart: ps } = useDrawStore.getState()
+      const gl = useGeometryLayerStore.getState()
+
+      if (mode === 'runway-start' && lng !== null && lat !== null) {
+        setPendingStart({ lng, lat })
+        setMode('runway-end')
+        return
+      }
+      if (mode === 'runway-end' && ps && lng !== null && lat !== null) {
+        addRunway({
+          name: `Runway ${gl.runways.length + 1}`,
+          start: ps,
+          end: { lng, lat },
+        })
+        setPendingStart(null)
+        setMode('none')
+        return
+      }
+      if (mode === 'threshold' && lng !== null && lat !== null) {
+        addThreshold({
+          name: `THR ${String(gl.thresholds.length + 1).padStart(2, '0')}`,
+          position: { lng, lat },
+        })
+        setMode('none')
+        return
+      }
+
+      // Entity picking for popup / selection
+      const picked = viewer.scene.pick(e.position)
+      if (Cesium.defined(picked) && picked.id instanceof Cesium.Entity) {
+        const now = Cesium.JulianDate.now()
+        const props = picked.id.properties?.getValue(now)
+
+        if (props?.[ENTITY_TYPE_PROP] === 'runway') {
+          gl.selectRunway(props.id)
+          setPopup(null)
+          return
+        }
+        if (props?.[ENTITY_TYPE_PROP] === 'threshold') {
+          gl.selectThreshold(props.id)
+          setPopup(null)
+          return
+        }
+        if (props?.[SURFACE_TYPE_PROP]) {
+          setPopup({
+            x: e.position.x,
+            y: e.position.y,
+            label: props.label ?? 'Surface',
+            surfaceType: props[SURFACE_TYPE_PROP] as SurfaceType,
+          })
+          return
+        }
+      }
+
+      setPopup(null)
+    }, Cesium.ScreenSpaceEventType.LEFT_CLICK)
+
+    clickHandlerRef.current = handler
+
+    return () => {
+      if (!handler.isDestroyed()) handler.destroy()
+      clickHandlerRef.current = null
+    }
+  }, [addRunway, addThreshold, setMode, setPendingStart])
+
+  // ── Buildings (requires Ion token) ────────────────────────────────────
+  useEffect(() => {
+    const viewer = viewerRef.current
+    if (!viewer) return
+
+    if (buildingEnabled) {
+      // OSM Buildings (3D Tiles) require SCENE3D — force it immediately.
+      viewer.scene.morphTo3D(0)
+
+      // If camera is near-nadir (pitch < -70°) tilt to 45° so buildings are visible.
+      // Cesium pitch: 0 = horizon, -π/2 ≈ -1.57 rad = straight down.
+      if (viewer.camera.pitch < Cesium.Math.toRadians(-70)) {
+        const canvas = viewer.scene.canvas
+        const center = new Cesium.Cartesian2(canvas.clientWidth / 2, canvas.clientHeight / 2)
+        const target =
+          viewer.scene.globe.pick(viewer.camera.getPickRay(center)!, viewer.scene) ??
+          viewer.camera.pickEllipsoid(center)
+        if (target) {
+          const dist = Cesium.Cartesian3.distance(viewer.camera.position, target)
+          viewer.camera.lookAt(
+            target,
+            new Cesium.HeadingPitchRange(viewer.camera.heading, Cesium.Math.toRadians(-45), dist * 0.5),
+          )
+          viewer.camera.lookAtTransform(Cesium.Matrix4.IDENTITY)
+        }
+      }
+
+      if (!buildingTilesetRef.current && ionToken) {
+        Cesium.Cesium3DTileset.fromIonAssetId(96188)
+          .then((tileset) => {
+            viewer.scene.primitives.add(tileset)
+            buildingTilesetRef.current = tileset
+            tileset.show = true
+          })
+          .catch((err) => console.error('Failed to load OSM buildings:', err))
+      } else if (buildingTilesetRef.current) {
+        buildingTilesetRef.current.show = true
+      }
+    } else {
+      if (buildingTilesetRef.current) buildingTilesetRef.current.show = false
+    }
+  }, [buildingEnabled, ionToken])
+
+  const btnCls =
+    'w-8 h-8 rounded-lg bg-neutral-800/90 border border-neutral-700 hover:bg-neutral-700 ' +
+    'text-neutral-200 text-sm flex items-center justify-center transition-colors'
+
+  return (
+    <div ref={containerRef} className={`relative ${className ?? ''}`}>
+      {/* Map controls toolbar */}
+      <div className="absolute left-3 top-1/2 -translate-y-1/2 flex flex-col gap-1 z-10">
+        <button
+          className={btnCls}
+          title="Zoom in"
+          onClick={() => viewerRef.current?.camera.zoomIn(500_000)}
+        >+</button>
+        <button
+          className={btnCls}
+          title="Zoom out"
+          onClick={() => viewerRef.current?.camera.zoomOut(500_000)}
+        >−</button>
+        <button
+          className={btnCls}
+          title="Reset view"
+          onClick={() => {
+            viewerRef.current?.camera.flyHome(1)
+          }}
+        >↑</button>
+        <button
+          className={`${btnCls} ${projection === 'globe' ? 'bg-blue-700 border-blue-500 text-white' : ''}`}
+          title={projection === 'globe' ? 'Switch to flat map' : 'Switch to globe view'}
+          onClick={() => setProjection(projection === 'globe' ? 'mercator' : 'globe')}
+        >🌍</button>
+        <div className="w-full h-px bg-neutral-700 my-0.5" />
+        <button
+          className={`${btnCls} ${buildingEnabled ? 'bg-blue-700 border-blue-500 text-white' : ''}`}
+          title={buildingEnabled ? 'Ocultar edificios 3D' : 'Mostrar edificios 3D'}
+          onClick={toggleBuildings}
+        >🏢</button>
+      </div>
+
+      {/* Ion token missing banner when buildings requested */}
+      {buildingEnabled && !ionToken && (
+        <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-20 bg-neutral-900/95 border border-amber-700 rounded-lg px-4 py-2 text-xs text-amber-300 max-w-sm text-center">
+          Agrega <code className="font-mono bg-neutral-800 px-1 rounded">VITE_CESIUM_ION_TOKEN</code> en{' '}
+          <code className="font-mono bg-neutral-800 px-1 rounded">.env.local</code> para ver edificios 3D
+        </div>
+      )}
+
+      {/* Active surface legend */}
+      <MapLegend />
+
+      {/* Surface click popup */}
+      {popup && (
+        <div
+          className="absolute z-20 pointer-events-auto"
+          style={{ left: popup.x + 12, top: popup.y - 40 }}
+        >
+          <div className="bg-neutral-900/95 backdrop-blur-sm border border-neutral-600 rounded-lg px-3 py-2 shadow-xl flex items-center gap-2">
+            <span
+              className="w-2.5 h-2.5 rounded-sm shrink-0"
+              style={{
+                backgroundColor: layerStyles[popup.surfaceType]['fill-color'],
+                boxShadow: `0 0 0 1px ${layerStyles[popup.surfaceType]['fill-outline-color']}`,
+              }}
+            />
+            <span className="text-xs text-white font-medium">{popup.label}</span>
+            <button
+              onClick={() => setPopup(null)}
+              className="ml-1 text-neutral-500 hover:text-white text-xs leading-none"
+              title="Close"
+            >✕</button>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
