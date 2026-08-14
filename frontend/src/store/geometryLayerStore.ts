@@ -30,7 +30,7 @@ interface GeometryLayerState {
 let _nextId = 1
 const uid = () => String(_nextId++)
 
-export const useGeometryLayerStore = create<GeometryLayerState>()((set, get) => ({
+export const useGeometryLayerStore = create<GeometryLayerState>()((set) => ({
   runways: [],
   thresholds: [],
   selectedRunwayId: null,

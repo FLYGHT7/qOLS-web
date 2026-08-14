@@ -3,10 +3,11 @@ import { useSurfaceStore } from '@/store/surfaceStore'
 import { useLayerStore } from '@/store/layerStore'
 import { createProject, saveCalculation } from '@/api/projects'
 import type { SurfaceType } from '@/types/surfaces'
+import type { RunwayClassification, AerodromeCode } from '@/types/api'
 
 interface Props {
-  classification: string
-  code: string
+  classification: RunwayClassification
+  code: AerodromeCode
   arpElevation: number
 }
 

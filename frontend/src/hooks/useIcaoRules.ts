@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import type { IcaoRuleSet, RunwayClassification, AerodromeCode } from '@/types/api'
+import { API_BASE } from '@/lib/apiBase'
 
 interface UseIcaoRulesResult {
   rules: IcaoRuleSet | null
@@ -14,7 +15,7 @@ export function useIcaoRules(): UseIcaoRulesResult {
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    fetch('/api/rules/icao_annex14')
+    fetch(`${API_BASE}/api/rules/icao_annex14`)
       .then((r) => r.json())
       .then((d) => { setRules(d.data ?? d); setLoading(false) })
       .catch(() => setLoading(false))
