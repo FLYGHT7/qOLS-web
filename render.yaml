@@ -17,8 +17,9 @@ services:
         value: http://localhost:5173
 
   # Frontend - Vite/React static site
-  - type: static
+  - type: web
     name: ols-frontend
+    env: static
     buildCommand: npm install && npm run build -w frontend
     staticPublishPath: frontend/dist
     envVars:
