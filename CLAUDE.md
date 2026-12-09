@@ -43,7 +43,7 @@ npm run migrate      # apply apps/api/migrations/*.sql
 ## Architecture rules
 
 ### `packages/geometry` is the single source of truth
-All surfaces are pure functions `(params) => SurfaceFeature[]`. **No React, no DOM, no map library.** Relative imports must include the `.ts` extension and syntax must be erasable (`erasableSyntaxOnly`), because Node runs the files directly. The API calculates with this package (`POST /api/calculate`); the web only imports its types and `dist2d`. Never copy geometry into an app.
+All surfaces are pure functions `(params) => SurfaceFeature[]`. **No React, no DOM, no map library.** Relative imports must include the `.ts` extension and syntax must be erasable (`erasableSyntaxOnly`), because Node runs the files directly. `calculateSurface(SurfaceRequest)` (`calculate.ts`) is the single dispatcher: the web runs it in a Web Worker (`apps/web/src/workers/geometry.worker.ts`, called through `api/calculate.ts`), and `POST /api/calculate` runs the same function for external use. Never copy geometry into an app.
 
 `math.ts` provides `project`, `azimuthDeg`, `arcPoints`, `racetrackRing`. The math is a direct port of the qOLS Python scripts in `qOLS/qols/scripts/`; when in doubt, read the corresponding `.py` file.
 
@@ -51,10 +51,17 @@ All surfaces are pure functions `(params) => SurfaceFeature[]`. **No React, no D
 Served by the API from `apps/api/src/rules/*.json` (`GET /api/rules/:name`) and read in the web via `hooks/useIcaoRules.ts`. Never hardcode ICAO values in forms.
 
 ### Web state (Zustand, `apps/web/src/store/`)
-`surfaceStore` (active surface + results), `layerStore` (runway input, projected CRS), `projectStore`, `drawStore`, `basemapStore`, `buildingStore`, `geometryLayerStore`.
+`surfaceStore` (active surface + results), `layerStore` (runway input, projected CRS, EGM96 `geoidN`), `projectStore`, `drawStore`, `basemapStore` (basemap, 2D/3D, vertical exaggeration), `buildingStore`, `geometryLayerStore`.
 
 ### Map (`apps/web/src/map/`)
-Cesium viewer in `MapView.tsx`; surfaces are drawn by `cesiumSurfaces.ts`. UTM coordinates are reprojected to WGS84 through `projection.ts`. Cesium assets are served from `/cesium` (see `vite.config.ts`). `VITE_CESIUM_ION_TOKEN` is public by design: restrict it by URL in Cesium ion.
+Cesium viewer in `MapView.tsx` (lazy-loaded chunk). Performance rules, measured with `?perf=1` (HUD `renders/s`, `window.__qolsViewer`):
+- `requestRenderMode` is on: **every programmatic scene change must call `viewer.scene.requestRender()`**, or it will not appear until the camera moves.
+- OLS surfaces are GPU primitives in `surfaceLayers.ts` (one fill + one outline primitive per surface type). `diffLayers` (`layerDiff.ts`, tested) rebuilds only recalculated layers; visibility is `primitive.show`. Do not go back to one Entity per ring.
+- Drawn height = `(AMSL + geoidN − ref) · exaggeration + ref`: `geoidN` is EGM96 from `GET /api/geoid` (`hooks/useGeoidSync.ts`), and exaggeration mirrors Cesium's terrain formula, which Cesium does not apply to primitives.
+- Runway/threshold/pending entities live in their own `CustomDataSource`s; never scan `viewer.entities`.
+- Mutable Cesium objects owned by a viewer go in a module `WeakMap<Viewer, …>`, not in React refs (React Compiler lint).
+
+UTM coordinates are reprojected to WGS84 through `projection.ts` (one cached proj4 converter per zone). Cesium assets are served from `/cesium` (see `vite.config.ts`). `VITE_CESIUM_ION_TOKEN` is public by design: restrict it by URL in Cesium ion.
 
 ### API and persistence
 Saved projects live in PostgreSQL behind `/api/projects`. There is **no login**: each browser creates a random token (`lib/ownerToken.ts`, sent as `X-Owner-Token`) and the API stores only its SHA-256, so every browser sees and deletes only its own projects. Max 100 projects per owner. Migrations are plain `NNN-name.sql` files applied by `npm run migrate`.
