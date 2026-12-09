@@ -48,3 +48,6 @@ docs/
 .agents/
 skills-lock.json
 graphify-out/
+
+# Python
+__pycache__/

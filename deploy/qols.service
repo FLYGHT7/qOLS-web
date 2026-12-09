@@ -1,0 +1,40 @@
+[Unit]
+Description=qOLS web API (Node)
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+User=qols
+Group=qols
+WorkingDirectory=/srv/qols/current/apps/api
+EnvironmentFile=/etc/qols/qols.env
+Environment=NODE_ENV=production
+ExecStart=/usr/local/bin/node src/server.ts
+Restart=on-failure
+RestartSec=3
+
+# Isolation: the process cannot see the other projects or any home directory.
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+SystemCallArchitectures=native
+InaccessiblePaths=-/srv/flight7 -/srv/checklists -/etc/flight7 -/etc/checklists -/srv/qols/backups
+MemoryMax=512M
+# MemoryDenyWriteExecute is intentionally NOT set: the V8 JIT needs writable+executable memory.
+
+[Install]
+WantedBy=multi-user.target

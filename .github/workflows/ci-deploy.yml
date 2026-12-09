@@ -1,0 +1,120 @@
+name: CI and deploy
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: qols-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: qols
+          POSTGRES_USER: qols
+          POSTGRES_PASSWORD: qols
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U qols -d qols"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgres://qols:qols@127.0.0.1:5432/qols
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run migrate
+      - run: npm test
+      - run: npm run build
+      - name: Deploy receiver tests
+        run: PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s deploy -p 'test_*.py'
+      - name: Dependency audit
+        run: npm audit --omit=dev --audit-level=high
+
+  deploy:
+    needs: test
+    if: >-
+      github.event_name != 'pull_request' &&
+      github.ref == 'refs/heads/main' &&
+      vars.QOLS_DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 20
+    concurrency:
+      group: qols-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Build the web bundle
+        run: npm run build
+        env:
+          VITE_CESIUM_ION_TOKEN: ${{ secrets.VITE_CESIUM_ION_TOKEN }}
+      - name: Pack the release
+        run: |
+          tar -czf "$RUNNER_TEMP/release.tgz" --exclude=node_modules --exclude='.env*' \
+            package.json package-lock.json apps/web/package.json apps/web/dist apps/api packages/geometry
+      - name: Ship the release to the VPS
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VPS_HOST: ${{ vars.QOLS_VPS_HOST }}
+          VPS_PORT: ${{ vars.QOLS_VPS_PORT }}
+          SSH_KEY: ${{ secrets.QOLS_VPS_SSH_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.QOLS_VPS_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          [[ "$VPS_HOST" =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*$ ]]
+          port="${VPS_PORT:-22}"
+          [[ "$port" =~ ^[0-9]+$ ]]
+          : "${SSH_KEY:?Missing deployment key}"
+          : "${SSH_KNOWN_HOSTS:?Missing VPS host key}"
+          current_sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          if [[ "$current_sha" != "$GITHUB_SHA" ]]; then
+            echo "A newer revision is on main; skipping this one." >&2
+            exit 1
+          fi
+          ssh_dir=$(mktemp -d)
+          trap 'rm -rf -- "$ssh_dir"' EXIT
+          chmod 700 "$ssh_dir"
+          printf '%s\n' "$SSH_KEY" > "$ssh_dir/key"
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$ssh_dir/known_hosts"
+          chmod 600 "$ssh_dir/key" "$ssh_dir/known_hosts"
+          cat "$RUNNER_TEMP/release.tgz" |
+            ssh -p "$port" -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=15 \
+              -o IdentitiesOnly=yes -o UserKnownHostsFile="$ssh_dir/known_hosts" \
+              -i "$ssh_dir/key" "qols-deploy@$VPS_HOST" "publish $GITHUB_SHA"
+      - name: Check the public site
+        env:
+          SITE_URL: ${{ vars.QOLS_SITE_URL }}
+        run: |
+          set -euo pipefail
+          revision=$(curl -fsS --max-time 15 "$SITE_URL/api/health" | python3 -c 'import json,sys; print(json.load(sys.stdin)["revision"])')
+          echo "Served revision: $revision"
+          test "$revision" = "$GITHUB_SHA"
