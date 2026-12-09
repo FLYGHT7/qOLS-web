@@ -1,0 +1,16 @@
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: qols
+      POSTGRES_USER: qols
+      POSTGRES_PASSWORD: ${QOLS_LOCAL_DB_PASSWORD:?Set QOLS_LOCAL_DB_PASSWORD}
+    ports: ["127.0.0.1:${QOLS_LOCAL_DB_PORT:-55433}:5432"]
+    volumes: [qols_pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "qols", "-d", "qols"]
+      interval: 2s
+      retries: 20
+
+volumes:
+  qols_pgdata:
