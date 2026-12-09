@@ -4,13 +4,16 @@ import { useSurfaceStore } from '@/store/surfaceStore'
 import { useLayerStore } from '@/store/layerStore'
 import { useDrawStore } from '@/store/drawStore'
 import { useGeometryLayerStore } from '@/store/geometryLayerStore'
-import { useBasemapStore, BASEMAP_TILE_URLS } from '@/store/basemapStore'
+import { useBasemapStore, BASEMAP_TILE_URLS, type BasemapId } from '@/store/basemapStore'
 import { useBuildingStore } from '@/store/buildingStore'
 import type { SurfaceType } from '@/types/surfaces'
 import { syncSurfaceEntities, clearEntitiesByType, SURFACE_TYPE_PROP, ENTITY_TYPE_PROP } from './cesiumSurfaces'
 import { layerStyles, LAYER_ORDER } from './layerStyles'
 import MapLegend from '@/components/MapLegend'
 import { attachPerfHud } from './perfHud'
+
+/** Basemap imagery layers per viewer: each provider is created once, then only shown/hidden. */
+const basemapLayers = new WeakMap<Cesium.Viewer, Map<BasemapId, Cesium.ImageryLayer>>()
 
 export default function MapView({ className }: { className?: string }) {
   const containerRef = useRef<HTMLDivElement>(null)
@@ -67,18 +70,12 @@ export default function MapView({ className }: { className?: string }) {
       timeline: false,
       navigationHelpButton: false,
       baseLayer: false,
+      // Render only when something changes (camera, tiles, or an explicit requestRender()).
+      // Every programmatic scene change below must call viewer.scene.requestRender().
+      requestRenderMode: true,
+      maximumRenderTimeChange: Infinity,
     })
-
-    // Add CARTO dark as the first (and only) base imagery layer
-    const cfg = BASEMAP_TILE_URLS['dark']
-    viewer.imageryLayers.addImageryProvider(
-      new Cesium.UrlTemplateImageryProvider({
-        url: cfg.url,
-        subdomains: cfg.subdomains,
-        credit: new Cesium.Credit('© CARTO © OpenStreetMap contributors'),
-        maximumLevel: 19,
-      }),
-    )
+    viewer.scene.globe.tileCacheSize = 300
 
     ;(viewer.cesiumWidget.creditContainer as HTMLElement).style.display = 'none'
 
@@ -118,19 +115,32 @@ export default function MapView({ className }: { className?: string }) {
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Basemap sync ───────────────────────────────────────────────────────
+  // Each basemap layer is created once and then only shown/hidden. Note: Cesium frees a hidden
+  // layer's textures, so switching back re-requests its tiles; they come from the browser's HTTP
+  // cache (tile servers send long max-age), not from the network.
   useEffect(() => {
     const viewer = viewerRef.current
     if (!viewer) return
-    const cfg = BASEMAP_TILE_URLS[basemap]
-    viewer.imageryLayers.removeAll()
-    viewer.imageryLayers.addImageryProvider(
-      new Cesium.UrlTemplateImageryProvider({
-        url: cfg.url,
-        subdomains: cfg.subdomains,
-        credit: new Cesium.Credit('© CARTO © OpenStreetMap contributors'),
-        maximumLevel: 19,
-      }),
-    )
+    let layers = basemapLayers.get(viewer)
+    if (!layers) {
+      layers = new Map()
+      basemapLayers.set(viewer, layers)
+    }
+    if (!layers.has(basemap)) {
+      const cfg = BASEMAP_TILE_URLS[basemap]
+      const layer = viewer.imageryLayers.addImageryProvider(
+        new Cesium.UrlTemplateImageryProvider({
+          url: cfg.url,
+          subdomains: cfg.subdomains,
+          credit: new Cesium.Credit('© CARTO © OpenStreetMap contributors'),
+          maximumLevel: 19,
+        }),
+      )
+      viewer.imageryLayers.lowerToBottom(layer)
+      layers.set(basemap, layer)
+    }
+    for (const [id, layer] of layers) layer.show = id === basemap
+    viewer.scene.requestRender()
   }, [basemap])
 
   // ── Globe / 2D projection toggle ───────────────────────────────────────
@@ -143,6 +153,7 @@ export default function MapView({ className }: { className?: string }) {
     } else {
       viewer.scene.morphTo2D(0.5)
     }
+    viewer.scene.requestRender()
   }, [projection, buildingEnabled])
 
   // ── Cursor for draw mode ──────────────────────────────────────────────
@@ -167,6 +178,7 @@ export default function MapView({ className }: { className?: string }) {
     if (hasSurfaces) {
       viewer.zoomTo(viewer.entities).catch(() => {/* ignore */})
     }
+    viewer.scene.requestRender()
   }, [results, visibility, wkid])
 
   // ── Runway / threshold entities sync ──────────────────────────────────
@@ -212,6 +224,7 @@ export default function MapView({ className }: { className?: string }) {
         },
       })
     }
+    viewer.scene.requestRender()
   }, [runways, thresholds, selectedRunwayId, selectedThresholdId])
 
   // ── Pending draw point ────────────────────────────────────────────────
@@ -234,6 +247,7 @@ export default function MapView({ className }: { className?: string }) {
         },
       })
     }
+    viewer.scene.requestRender()
   }, [pendingStart])
 
   // ── Click / draw handler ───────────────────────────────────────────────
@@ -351,6 +365,7 @@ export default function MapView({ className }: { className?: string }) {
             viewer.scene.primitives.add(tileset)
             buildingTilesetRef.current = tileset
             tileset.show = true
+            viewer.scene.requestRender()
           })
           .catch((err) => console.error('Failed to load OSM buildings:', err))
       } else if (buildingTilesetRef.current) {
@@ -359,6 +374,7 @@ export default function MapView({ className }: { className?: string }) {
     } else {
       if (buildingTilesetRef.current) buildingTilesetRef.current.show = false
     }
+    viewer.scene.requestRender()
   }, [buildingEnabled, ionToken])
 
   const btnCls =

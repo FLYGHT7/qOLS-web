@@ -56,6 +56,14 @@ export default defineConfig({
   resolve: {
     alias: { '@': resolve(import.meta.dirname, 'src') },
   },
+  build: {
+    rolldownOptions: {
+      output: {
+        // Keep Cesium in its own long-cached chunk; it changes far less often than app code.
+        codeSplitting: { groups: [{ name: 'cesium', test: /node_modules[\\/]cesium/ }] },
+      },
+    },
+  },
   server: {
     proxy: {
       '/api': 'http://localhost:3001',

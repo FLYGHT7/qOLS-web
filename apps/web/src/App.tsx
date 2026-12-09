@@ -1,5 +1,4 @@
-import { useState } from 'react'
-import MapView from '@/map/MapView'
+import { lazy, Suspense, useState } from 'react'
 import RunwayPanel from '@/components/RunwayPanel'
 import SurfacePanel from '@/components/SurfacePanel'
 import SaveProjectBar from '@/components/SaveProjectBar'
@@ -9,6 +8,9 @@ import { useIcaoRules } from '@/hooks/useIcaoRules'
 import { useLayerStore } from '@/store/layerStore'
 import { useSurfaceStore } from '@/store/surfaceStore'
 import type { RunwayClassification, AerodromeCode } from '@/types/api'
+
+// Cesium is ~4 MB: load it in its own chunk so the panels render before the map engine arrives.
+const MapView = lazy(() => import('@/map/MapView'))
 
 const CLASSIFICATIONS: RunwayClassification[] = [
   'Non-instrument',
@@ -91,7 +93,15 @@ export default function App() {
       </aside>
 
       {/* ── Map ──────────────────────────────────────────────────────────────── */}
-      <MapView className="flex-1" />
+      <Suspense
+        fallback={
+          <div className="flex-1 grid place-items-center bg-neutral-950 text-xs text-neutral-500">
+            Loading map…
+          </div>
+        }
+      >
+        <MapView className="flex-1" />
+      </Suspense>
 
       {/* ── Right sidebar — Surface forms ─────────────────────────────────── */}
       <aside
