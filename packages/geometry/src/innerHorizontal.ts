@@ -1,5 +1,5 @@
-import { racetrackRing } from './math'
-import type { RunwayInput, SurfaceFeature, Pt } from './types'
+import { racetrackRing } from './math.ts'
+import type { RunwayInput, SurfaceFeature, Pt } from './types.ts'
 
 export interface InnerHorizontalParams {
   runway: RunwayInput

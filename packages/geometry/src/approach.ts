@@ -1,5 +1,5 @@
-import { project, azimuthDeg } from './math'
-import type { RunwayInput, SurfaceFeature, Pt } from './types'
+import { project, azimuthDeg } from './math.ts'
+import type { RunwayInput, SurfaceFeature, Pt } from './types.ts'
 
 export interface ApproachParams {
   runway: RunwayInput
@@ -13,6 +13,11 @@ export interface ApproachParams {
   thresholdOffsetM: number
 }
 
+/**
+ * ICAO Annex 14 Approach Surface — up to 3 trapezoidal sections.
+ * Section 1: sloped. Section 2: second slope (optional). Section 3: horizontal (optional).
+ * Returns one SurfaceFeature per active section.
+ */
 export function calcApproach(p: ApproachParams): SurfaceFeature[] {
   const {
     runway,
@@ -28,8 +33,11 @@ export function calcApproach(p: ApproachParams): SurfaceFeature[] {
 
   const slope1 = firstSectionSlopePct / 100
   const slope2 = secondSectionSlopePct / 100
-  const divR = divergencePct / 100
+  const divR = divergencePct / 100  // per side
 
+  // Threshold nearest-end detection determines which way is "outward" (away from runway).
+  // Then direction=0 reverses outwardAz to point PAST the threshold; direction=-1 keeps it.
+  // Mirrors Python approach-surface-UTM.py lines 232-244.
   const fwd = azimuthDeg(runway.centerlineStart, runway.centerlineEnd)
   const distToStart = Math.hypot(
     runway.threshold.x - runway.centerlineStart.x,
@@ -44,14 +52,18 @@ export function calcApproach(p: ApproachParams): SurfaceFeature[] {
 
   const Z0 = runway.threshold.z
   const pt0: Pt = { ...runway.threshold }
+
+  // Section origin (threshold + offset)
   const pt01: Pt = { ...project(pt0, thresholdOffsetM, az), z: Z0 }
 
+  // Half-width at distance d from pt01
   const hw = (d: number) => W / 2 + d * divR
 
   const features: SurfaceFeature[] = []
   let zEnd1 = Z0
   let ptEnd1 = pt01
 
+  // Section 1
   if (L1 > 0) {
     zEnd1 = Z0 + L1 * slope1
     ptEnd1 = { ...project(pt01, L1, az), z: zEnd1 }
@@ -66,6 +78,7 @@ export function calcApproach(p: ApproachParams): SurfaceFeature[] {
     features.push({ geometry: [ring], label: 'Approach Section 1' })
   }
 
+  // Section 2 (requires L2 > 0)
   let zEnd2 = zEnd1
   let ptEnd2 = ptEnd1
 
@@ -84,6 +97,7 @@ export function calcApproach(p: ApproachParams): SurfaceFeature[] {
     features.push({ geometry: [ring], label: 'Approach Section 2' })
   }
 
+  // Section 3 — horizontal (requires L2 > 0 AND LH > 0)
   if (L2 > 0 && LH > 0) {
     const dist3 = L1 + L2 + LH
     const ptEnd3: Pt = { ...project(pt01, dist3, az), z: zEnd2 }

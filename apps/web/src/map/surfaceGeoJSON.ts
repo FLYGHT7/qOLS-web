@@ -1,4 +1,4 @@
-import type { SurfaceFeature } from '@/geometry/types'
+import type { SurfaceFeature } from '@ols/geometry'
 import { utmToWGS84 } from './projection'
 
 type GeoJSONPolygon = {

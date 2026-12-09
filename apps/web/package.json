@@ -14,6 +14,7 @@
     "typecheck": "tsc -b"
   },
   "dependencies": {
+    "@ols/geometry": "*",
     "@supabase/supabase-js": "^2.120.0",
     "@tailwindcss/postcss": "^4.3.5",
     "cesium": "^1.148.1",

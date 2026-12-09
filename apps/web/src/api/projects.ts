@@ -1,5 +1,5 @@
 import { supabase } from '@/lib/supabase'
-import type { SurfaceFeature } from '@/geometry/types'
+import type { SurfaceFeature } from '@ols/geometry'
 import type { SurfaceType } from '@/types/surfaces'
 import type { RunwayClassification, AerodromeCode } from '@/types/api'
 import { featuresToGeoJSON } from '@/map/surfaceGeoJSON'

@@ -1,4 +1,4 @@
-import type { RunwayInput } from '@/geometry/types'
+import type { RunwayInput } from '@ols/geometry'
 import type { IcaoRuleSet, RunwayClassification, AerodromeCode } from '@/types/api'
 import type { SurfaceType } from '@/types/surfaces'
 import { useSurfaceStore } from '@/store/surfaceStore'

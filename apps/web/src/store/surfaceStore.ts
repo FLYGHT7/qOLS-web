@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { SurfaceFeature } from '@/geometry/types'
+import type { SurfaceFeature } from '@ols/geometry'
 import type { SurfaceType } from '@/types/surfaces'
 
 interface SurfaceState {

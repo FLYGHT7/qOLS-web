@@ -1,5 +1,5 @@
-import { project, azimuthDeg, dist2d } from './math'
-import type { RunwayInput, SurfaceFeature, Pt } from './types'
+import { project, azimuthDeg, dist2d } from './math.ts'
+import type { RunwayInput, SurfaceFeature, Pt } from './types.ts'
 
 export interface OFZParams {
   runway: RunwayInput

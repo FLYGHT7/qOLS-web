@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { calcApproach } from '../approach'
-import type { RunwayInput } from '../types'
+import { calcApproach } from '../src/approach.ts'
+import type { RunwayInput } from '../src/types.ts'
 
 // Runway pointing North: start=(0,0), end=(0,3000)
 const runway: RunwayInput = {

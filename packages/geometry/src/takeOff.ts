@@ -1,5 +1,5 @@
-import { project, azimuthDeg } from './math'
-import type { RunwayInput, SurfaceFeature, Pt } from './types'
+import { project, azimuthDeg } from './math.ts'
+import type { RunwayInput, SurfaceFeature, Pt } from './types.ts'
 
 export interface TakeOffParams {
   runway: RunwayInput

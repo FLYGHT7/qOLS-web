@@ -1,4 +1,4 @@
-import type { SurfaceFeature } from '@/geometry/types'
+import type { SurfaceFeature } from '@ols/geometry'
 import type { SurfaceType } from '@/types/surfaces'
 import { SURFACE_LABELS } from '@/types/surfaces'
 

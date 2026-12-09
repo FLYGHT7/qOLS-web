@@ -1,5 +1,5 @@
-import { arcPoints } from './math'
-import type { Pt, SurfaceFeature } from './types'
+import { arcPoints } from './math.ts'
+import type { Pt, SurfaceFeature } from './types.ts'
 
 export interface OuterHorizontalParams {
   /** Aerodrome Reference Point (centre of the circle). Z = ARP elevation. */

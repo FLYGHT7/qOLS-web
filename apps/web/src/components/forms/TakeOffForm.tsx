@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import NumInput from '@/components/NumInput'
-import type { RunwayInput } from '@/geometry/types'
+import type { RunwayInput } from '@ols/geometry'
 import type { AerodromeCode } from '@/types/api'
 import { useSurfaceStore } from '@/store/surfaceStore'
 import { postCalculate } from '@/api/calculate'

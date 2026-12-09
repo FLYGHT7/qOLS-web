@@ -1,4 +1,4 @@
-import type { Pt } from './math'
+import type { Pt } from './math.ts'
 
 export type { Pt }
 

@@ -1,10 +1,10 @@
 import { useRef, useState } from 'react'
 import { useLayerStore } from '@/store/layerStore'
-import { parseRunwayGeoJSON } from '@/geometry/parseRunwayGeoJSON'
+import { parseRunwayGeoJSON } from '@/lib/parseRunwayGeoJSON'
 import { useBasemapStore, BASEMAP_LABELS, type BasemapId } from '@/store/basemapStore'
 import InputLayersPanel from './InputLayersPanel'
 import LayerList from './LayerList'
-import type { RunwayInput } from '@/geometry/types'
+import type { RunwayInput } from '@ols/geometry'
 
 interface Props {
   direction: 0 | -1

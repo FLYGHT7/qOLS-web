@@ -5,7 +5,7 @@ import { useSurfaceStore } from '@/store/surfaceStore'
 import { useLayerStore } from '@/store/layerStore'
 import { useProjectStore } from '@/store/projectStore'
 import type { SurfaceType } from '@/types/surfaces'
-import type { SurfaceFeature } from '@/geometry/types'
+import type { SurfaceFeature } from '@ols/geometry'
 
 const VALID_SURFACE_TYPES = new Set<string>([
   'approach', 'conical', 'innerHorizontal', 'innerHorizontalConical',

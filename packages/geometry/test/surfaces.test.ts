@@ -1,11 +1,11 @@
 import { describe, it, expect } from 'vitest'
-import { calcConical } from '../conical'
-import { calcInnerHorizontal } from '../innerHorizontal'
-import { calcTakeOff } from '../takeOff'
-import { calcTransitional } from '../transitional'
-import { calcOFZ } from '../ofz'
-import { calcOuterHorizontal } from '../outerHorizontal'
-import type { RunwayInput } from '../types'
+import { calcConical } from '../src/conical.ts'
+import { calcInnerHorizontal } from '../src/innerHorizontal.ts'
+import { calcTakeOff } from '../src/takeOff.ts'
+import { calcTransitional } from '../src/transitional.ts'
+import { calcOFZ } from '../src/ofz.ts'
+import { calcOuterHorizontal } from '../src/outerHorizontal.ts'
+import type { RunwayInput } from '../src/types.ts'
 
 const runway: RunwayInput = {
   centerlineStart: { x: 0, y: 0, z: 0 },

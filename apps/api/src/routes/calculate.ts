@@ -1,12 +1,6 @@
 import { Router } from 'express'
 import { z } from 'zod'
-import { calcApproach } from '../geometry/approach'
-import { calcConical } from '../geometry/conical'
-import { calcInnerHorizontal } from '../geometry/innerHorizontal'
-import { calcOuterHorizontal } from '../geometry/outerHorizontal'
-import { calcTakeOff } from '../geometry/takeOff'
-import { calcTransitional } from '../geometry/transitional'
-import { calcOFZ } from '../geometry/ofz'
+import { calcApproach, calcConical, calcInnerHorizontal, calcOuterHorizontal, calcTakeOff, calcTransitional, calcOFZ } from '@ols/geometry'
 
 const router = Router()
 

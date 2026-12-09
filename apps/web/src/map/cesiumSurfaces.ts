@@ -1,5 +1,5 @@
 import * as Cesium from 'cesium'
-import type { SurfaceFeature } from '@/geometry/types'
+import type { SurfaceFeature } from '@ols/geometry'
 import type { SurfaceType } from '@/types/surfaces'
 import { utmToWGS84 } from './projection'
 import { layerStyles } from './layerStyles'

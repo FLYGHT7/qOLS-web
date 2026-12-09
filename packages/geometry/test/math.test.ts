@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { project, azimuthDeg, dist2d, arcPoints, racetrackRing } from '../math'
+import { project, azimuthDeg, dist2d, arcPoints, racetrackRing } from '../src/math.ts'
 
 const EPSILON = 0.001  // 1 mm tolerance
 

@@ -1,6 +1,5 @@
-import type { Pt } from './math'
-import type { RunwayInput } from './types'
-import { dist2d } from './math'
+import type { Pt, RunwayInput } from '@ols/geometry'
+import { dist2d } from '@ols/geometry'
 
 interface GeoJSONFeatureCollection {
   type: 'FeatureCollection'

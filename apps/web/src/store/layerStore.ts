@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { RunwayInput } from '@/geometry/types'
+import type { RunwayInput } from '@ols/geometry'
 
 interface LayerState {
   /** Parsed runway data from GeoJSON upload. Null until a file is loaded. */
