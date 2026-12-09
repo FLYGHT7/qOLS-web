@@ -7,6 +7,8 @@ import type * as Cesium from 'cesium'
 export function attachPerfHud(viewer: Cesium.Viewer): () => void {
   if (!new URLSearchParams(location.search).has('perf')) return () => {}
   viewer.scene.debugShowFramesPerSecond = true
+  // Diagnostics only (?perf=1): lets automated checks inspect the camera and scene.
+  ;(window as unknown as { __qolsViewer?: Cesium.Viewer }).__qolsViewer = viewer
   let frames = 0
   const el = document.createElement('div')
   el.style.cssText =
@@ -24,5 +26,6 @@ export function attachPerfHud(viewer: Cesium.Viewer): () => void {
     off()
     clearInterval(timer)
     el.remove()
+    delete (window as unknown as { __qolsViewer?: Cesium.Viewer }).__qolsViewer
   }
 }

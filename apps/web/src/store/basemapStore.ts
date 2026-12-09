@@ -21,13 +21,20 @@ export type ProjectionId = 'mercator' | 'globe'
 interface BasemapStore {
   basemap: BasemapId
   projection: ProjectionId
+  /** Terrain vertical exaggeration (1 = true scale). */
+  verticalExaggeration: number
   setBasemap: (b: BasemapId) => void
   setProjection: (p: ProjectionId) => void
+  /** Cycle 1× → 2× → 3× → 1×. */
+  cycleVerticalExaggeration: () => void
 }
 
 export const useBasemapStore = create<BasemapStore>((set) => ({
   basemap: 'dark',
   projection: 'globe',
+  verticalExaggeration: 1,
   setBasemap: (basemap) => set({ basemap }),
   setProjection: (projection) => set({ projection }),
+  cycleVerticalExaggeration: () =>
+    set((s) => ({ verticalExaggeration: s.verticalExaggeration >= 3 ? 1 : s.verticalExaggeration + 1 })),
 }))

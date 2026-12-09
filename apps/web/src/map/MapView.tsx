@@ -8,6 +8,7 @@ import { useBasemapStore, BASEMAP_TILE_URLS, type BasemapId } from '@/store/base
 import { useBuildingStore } from '@/store/buildingStore'
 import type { SurfaceType } from '@/types/surfaces'
 import { SurfaceLayers, isSurfacePick } from './surfaceLayers'
+import { useGeoidSync } from '@/hooks/useGeoidSync'
 import { layerStyles, LAYER_ORDER } from './layerStyles'
 import MapLegend from '@/components/MapLegend'
 import { attachPerfHud } from './perfHud'
@@ -24,18 +25,35 @@ interface SceneParts {
 }
 const sceneParts = new WeakMap<Cesium.Viewer, SceneParts>()
 
-/** Geoid undulation N (m) added to AMSL heights; wired to the store in the terrain phase. */
-const geoidN = 0
+/** Centre of the current view, used to keep the view across 2D/3D morphs. */
+function captureView(viewer: Cesium.Viewer): { lon: number; lat: number; height: number } | undefined {
+  const canvas = viewer.scene.canvas
+  const centre = new Cesium.Cartesian2(canvas.clientWidth / 2, canvas.clientHeight / 2)
+  const ray = viewer.camera.getPickRay(centre)
+  const target = (ray && viewer.scene.globe.pick(ray, viewer.scene)) ?? viewer.camera.pickEllipsoid(centre)
+  if (!target) return undefined
+  const carto = Cesium.Cartographic.fromCartesian(target)
+  const height =
+    viewer.scene.mode === Cesium.SceneMode.SCENE3D
+      ? Cesium.Cartesian3.distance(viewer.camera.positionWC, target)
+      : viewer.camera.positionCartographic.height
+  return { lon: carto.longitude, lat: carto.latitude, height }
+}
 
 export default function MapView({ className }: { className?: string }) {
   const containerRef = useRef<HTMLDivElement>(null)
   const viewerRef = useRef<Cesium.Viewer | null>(null)
   const buildingTilesetRef = useRef<Cesium.Cesium3DTileset | null>(null)
   const clickHandlerRef = useRef<Cesium.ScreenSpaceEventHandler | null>(null)
+  /** Feature arrays the camera already flew to, so rebuilds for other reasons do not move it. */
+  const lastFlownRef = useRef(new Map<SurfaceType, unknown>())
 
   const results = useSurfaceStore((s) => s.results)
   const visibility = useSurfaceStore((s) => s.visibility)
   const wkid = useLayerStore((s) => s.spatialReferenceWkid)
+  const geoidN = useLayerStore((s) => s.geoidN)
+  const arpElevation = useLayerStore((s) => s.runwayInput?.arpElevation ?? 0)
+  useGeoidSync()
 
   type Popup = { x: number; y: number; label: string; surfaceType: SurfaceType }
   const [popup, setPopup] = useState<Popup | null>(null)
@@ -49,6 +67,10 @@ export default function MapView({ className }: { className?: string }) {
   const basemap = useBasemapStore((s) => s.basemap)
   const projection = useBasemapStore((s) => s.projection)
   const setProjection = useBasemapStore((s) => s.setProjection)
+  const exaggeration = useBasemapStore((s) => s.verticalExaggeration)
+  const cycleExaggeration = useBasemapStore((s) => s.cycleVerticalExaggeration)
+  // Exaggerate about the aerodrome level (ellipsoidal ARP height) so the runway stays in place.
+  const relativeHeight = arpElevation + geoidN
 
   const buildingEnabled = useBuildingStore((s) => s.enabled)
   const toggleBuildings = useBuildingStore((s) => s.toggleEnabled)
@@ -88,13 +110,15 @@ export default function MapView({ className }: { className?: string }) {
       maximumRenderTimeChange: Infinity,
     })
     viewer.scene.globe.tileCacheSize = 300
+    // Surfaces are hidden where terrain is in front of them: they visibly cut into hills.
+    viewer.scene.globe.depthTestAgainstTerrain = true
 
     ;(viewer.cesiumWidget.creditContainer as HTMLElement).style.display = 'none'
 
-    // Remap controls to match MapLibre's conventions:
-    //   Left drag  → pan/rotate  (Cesium default)
-    //   Right drag → TILT        (MapLibre default — override Cesium's zoom)
-    //   Scroll     → zoom        (both)
+    // Controls (measured: the grabbed ground point stays under the cursor in 3D, tilted 3D and 2D):
+    //   Left drag              → pan (grab the map; spins the globe only when zoomed far out)
+    //   Right drag / Ctrl+left → tilt and turn
+    //   Wheel / pinch          → zoom
     const ctrl = viewer.scene.screenSpaceCameraController
     ctrl.tiltEventTypes = [
       Cesium.CameraEventType.RIGHT_DRAG,
@@ -171,11 +195,20 @@ export default function MapView({ className }: { className?: string }) {
   useEffect(() => {
     const viewer = viewerRef.current
     if (!viewer) return
-    if (projection === 'globe' || buildingEnabled) {
-      viewer.scene.morphTo3D(0.5)
-    } else {
-      viewer.scene.morphTo2D(0.5)
-    }
+    const to3D = projection === 'globe' || buildingEnabled
+    const target = to3D ? Cesium.SceneMode.SCENE3D : Cesium.SceneMode.SCENE2D
+    if (viewer.scene.mode === target) return
+    // Keep looking at the same place: morphs otherwise reset the camera to the whole globe.
+    const view = captureView(viewer)
+    const off = viewer.scene.morphComplete.addEventListener(() => {
+      off()
+      if (view) {
+        viewer.camera.setView({ destination: Cesium.Cartesian3.fromRadians(view.lon, view.lat, view.height) })
+      }
+      viewer.scene.requestRender()
+    })
+    if (to3D) viewer.scene.morphTo3D(0.5)
+    else viewer.scene.morphTo2D(0.5)
     viewer.scene.requestRender()
   }, [projection, buildingEnabled])
 
@@ -193,12 +226,25 @@ export default function MapView({ className }: { className?: string }) {
     const viewer = viewerRef.current
     const parts = viewer && sceneParts.get(viewer)
     if (!viewer || !parts) return
-    const created = parts.surfaces.sync(results, visibility, wkid, geoidN, LAYER_ORDER)
-    if (created.length) {
-      const sphere = parts.surfaces.boundingSphere(created)
+    const height = { geoidN, exaggeration, relativeHeight }
+    const created = parts.surfaces.sync(results, visibility, wkid, height, LAYER_ORDER)
+    // A height change (geoid, exaggeration) rebuilds every layer: that is not a new result.
+    const newResults = created.filter((t) => results[t] !== lastFlownRef.current.get(t))
+    for (const t of created) lastFlownRef.current.set(t, results[t])
+    if (newResults.length) {
+      const sphere = parts.surfaces.boundingSphere(newResults)
       if (sphere) viewer.camera.flyToBoundingSphere(sphere, { duration: 0.8 })
     }
-  }, [results, visibility, wkid])
+  }, [results, visibility, wkid, geoidN, exaggeration, relativeHeight])
+
+  // ── Terrain vertical exaggeration (applied to surfaces too, see HeightTransform) ──
+  useEffect(() => {
+    const viewer = viewerRef.current
+    if (!viewer) return
+    viewer.scene.verticalExaggeration = exaggeration
+    viewer.scene.verticalExaggerationRelativeHeight = relativeHeight
+    viewer.scene.requestRender()
+  }, [exaggeration, relativeHeight])
 
   // ── Runway / threshold entities sync ──────────────────────────────────
   useEffect(() => {
@@ -374,7 +420,13 @@ export default function MapView({ className }: { className?: string }) {
       }
 
       if (!buildingTilesetRef.current && ionToken) {
-        Cesium.Cesium3DTileset.fromIonAssetId(96188)
+        // Lighter streaming: coarser detail far away and at the screen edges, bounded cache.
+        Cesium.Cesium3DTileset.fromIonAssetId(96188, {
+          maximumScreenSpaceError: 24,
+          dynamicScreenSpaceError: true,
+          foveatedScreenSpaceError: true,
+          cacheBytes: 256 * 1024 * 1024,
+        })
           .then((tileset) => {
             viewer.scene.primitives.add(tileset)
             buildingTilesetRef.current = tileset
@@ -421,6 +473,11 @@ export default function MapView({ className }: { className?: string }) {
           title={projection === 'globe' ? 'Switch to flat map' : 'Switch to globe view'}
           onClick={() => setProjection(projection === 'globe' ? 'mercator' : 'globe')}
         >🌍</button>
+        <button
+          className={`${btnCls} ${exaggeration > 1 ? 'bg-blue-700 border-blue-500 text-white' : ''} text-[11px] font-semibold`}
+          title={`Terrain vertical exaggeration: ${exaggeration}× (click to change)`}
+          onClick={cycleExaggeration}
+        >{exaggeration}×</button>
         <div className="w-full h-px bg-neutral-700 my-0.5" />
         <button
           className={`${btnCls} ${buildingEnabled ? 'bg-blue-700 border-blue-500 text-white' : ''}`}
@@ -434,6 +491,13 @@ export default function MapView({ className }: { className?: string }) {
         <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-20 bg-neutral-900/95 border border-amber-700 rounded-lg px-4 py-2 text-xs text-amber-300 max-w-sm text-center">
           Agrega <code className="font-mono bg-neutral-800 px-1 rounded-sm">VITE_CESIUM_ION_TOKEN</code> en{' '}
           <code className="font-mono bg-neutral-800 px-1 rounded-sm">.env.local</code> para ver edificios 3D
+        </div>
+      )}
+
+      {/* Terrain needs the Cesium ion token: without it surfaces cannot be checked against hills */}
+      {!ionToken && (
+        <div className="absolute top-3 left-1/2 -translate-x-1/2 z-20 bg-neutral-900/95 border border-amber-700 rounded-lg px-4 py-2 text-xs text-amber-300 max-w-sm text-center">
+          Terreno 3D requiere <code className="font-mono bg-neutral-800 px-1 rounded-sm">VITE_CESIUM_ION_TOKEN</code>
         </div>
       )}
 

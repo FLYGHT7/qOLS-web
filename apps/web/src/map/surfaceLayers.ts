@@ -16,6 +16,18 @@ export function isSurfacePick(id: unknown): id is SurfacePick {
   return typeof id === 'object' && id !== null && (id as SurfacePick).kind === 'surface'
 }
 
+/**
+ * How OLS heights (AMSL) become drawn heights. Cesium works in WGS84 ellipsoidal heights:
+ * h = AMSL + geoidN. Terrain exaggeration is applied by Cesium only to the globe, as
+ * h' = (h - relativeHeight) * exaggeration + relativeHeight (GlobeVS.glsl), so the same
+ * transform is applied to surface vertices to keep surface/terrain intersections true.
+ */
+export interface HeightTransform {
+  geoidN: number
+  exaggeration: number
+  relativeHeight: number
+}
+
 interface Layer extends BuiltLayer<SurfaceFeature[]> {
   fill: Cesium.Primitive
   outline: Cesium.Primitive
@@ -44,10 +56,10 @@ export class SurfaceLayers {
     results: Partial<Record<SurfaceType, SurfaceFeature[]>>,
     visibility: Partial<Record<SurfaceType, boolean>>,
     wkid: number,
-    geoidN: number,
+    height: HeightTransform,
     order: readonly SurfaceType[],
   ): SurfaceType[] {
-    const key = `${wkid}|${geoidN}`
+    const key = `${wkid}|${height.geoidN}|${height.exaggeration}|${height.relativeHeight}`
     const { remove, create } = diffLayers(this.layers, results, key, order)
     if (create.length) {
       // Geometry is built during the next render: measure sync() → first frame that shows it.
@@ -59,7 +71,7 @@ export class SurfaceLayers {
     }
     for (const type of remove) this.remove(type)
     for (const type of create) {
-      this.layers.set(type, this.build(type, results[type]!, key, wkid, geoidN))
+      this.layers.set(type, this.build(type, results[type]!, key, wkid, height))
     }
     // Keep render order (first = bottom) after rebuilding some layers.
     if (create.length) {
@@ -91,7 +103,7 @@ export class SurfaceLayers {
     this.viewer.scene.primitives.remove(this.root)
   }
 
-  private build(type: SurfaceType, features: SurfaceFeature[], key: string, wkid: number, geoidN: number): Layer {
+  private build(type: SurfaceType, features: SurfaceFeature[], key: string, wkid: number, height: HeightTransform): Layer {
     const style = layerStyles[type]
     const fillColor = Cesium.ColorGeometryInstanceAttribute.fromColor(
       Cesium.Color.fromCssColorString(style['fill-color']).withAlpha(style['fill-opacity']),
@@ -99,11 +111,12 @@ export class SurfaceLayers {
     const lineColor = Cesium.ColorGeometryInstanceAttribute.fromColor(
       Cesium.Color.fromCssColorString(style['fill-outline-color']),
     )
-    // OLS heights are AMSL; Cesium positions are ellipsoidal: height = AMSL + geoid undulation N.
+    const { geoidN, exaggeration, relativeHeight } = height
     const toCartesian = (ring: SurfaceFeature['geometry'][number]) =>
       ring.map((p) => {
         const [lng, lat] = utmToWGS84(p.x, p.y, wkid)
-        return Cesium.Cartesian3.fromDegrees(lng, lat, p.z + geoidN)
+        const ellipsoidal = p.z + geoidN
+        return Cesium.Cartesian3.fromDegrees(lng, lat, (ellipsoidal - relativeHeight) * exaggeration + relativeHeight)
       })
 
     const fills: Cesium.GeometryInstance[] = []

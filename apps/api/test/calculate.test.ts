@@ -51,4 +51,21 @@ describe('api (no database)', () => {
     assert.equal(res.status, 200)
     assert.deepEqual(await res.json(), { status: 'ok', revision: 'test', db: 'ok' })
   })
+
+  it('returns the EGM96 geoid undulation', async () => {
+    // Reference value at (0°, 0°): N = 17.16 m.
+    const origin = await fetch(`${base}/api/geoid?lat=0&lon=0`)
+    assert.equal(origin.status, 200)
+    assert.deepEqual(await origin.json(), { undulationM: 17.16 })
+
+    const bogota = (await (await fetch(`${base}/api/geoid?lat=4.7016&lon=-74.1469`)).json()) as { undulationM: number }
+    assert.ok(Number.isFinite(bogota.undulationM) && Math.abs(bogota.undulationM) < 100)
+  })
+
+  it('rejects out-of-range or missing geoid coordinates', async () => {
+    assert.equal((await fetch(`${base}/api/geoid?lat=91&lon=0`)).status, 400)
+    assert.equal((await fetch(`${base}/api/geoid?lat=0&lon=181`)).status, 400)
+    assert.equal((await fetch(`${base}/api/geoid?lat=abc&lon=0`)).status, 400)
+    assert.equal((await fetch(`${base}/api/geoid`)).status, 400)
+  })
 })
