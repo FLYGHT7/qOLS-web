@@ -1,8 +1,8 @@
-import { supabase } from '@/lib/supabase'
 import type { SurfaceFeature } from '@ols/geometry'
 import type { SurfaceType } from '@/types/surfaces'
 import type { RunwayClassification, AerodromeCode } from '@/types/api'
-import { featuresToGeoJSON } from '@/map/surfaceGeoJSON'
+import { API_BASE } from '@/lib/apiBase'
+import { ownerToken } from '@/lib/ownerToken'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -27,82 +27,54 @@ export interface OlsCalculation {
   created_at: string
 }
 
+// ── HTTP helper ───────────────────────────────────────────────────────────────
+
+async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const res = await fetch(`${API_BASE}/api/projects${path}`, {
+    ...init,
+    headers: { 'Content-Type': 'application/json', 'X-Owner-Token': ownerToken(), ...init.headers },
+  })
+  if (!res.ok) {
+    const body = await res.json().catch(() => null)
+    const msg = body?.error
+      ? typeof body.error === 'string' ? body.error : JSON.stringify(body.error)
+      : `HTTP ${res.status}`
+    throw new Error(msg)
+  }
+  return (res.status === 204 ? undefined : await res.json()) as T
+}
+
 // ── Projects ──────────────────────────────────────────────────────────────────
 
-export async function createProject(data: {
+export const createProject = (data: {
   name: string
   wkid: number
   classification: RunwayClassification
   code: AerodromeCode
   arpElevation: number
   runwayGeojson: unknown
-}): Promise<OlsProject> {
-  const { data: row, error } = await supabase
-    .from('ols_projects')
-    .insert({
-      name: data.name,
-      wkid: data.wkid,
-      classification: data.classification,
-      code: data.code,
-      arp_elevation: data.arpElevation,
-      runway_geojson: data.runwayGeojson,
-    })
-    .select()
-    .single()
+}) => api<OlsProject>('', { method: 'POST', body: JSON.stringify(data) })
 
-  if (error) throw new Error(error.message)
-  return row as OlsProject
-}
+export const listProjects = () => api<OlsProject[]>('')
 
-export async function listProjects(): Promise<OlsProject[]> {
-  const { data, error } = await supabase
-    .from('ols_projects')
-    .select('*')
-    .order('updated_at', { ascending: false })
+export const deleteProject = (id: string) =>
+  api<void>(`/${encodeURIComponent(id)}`, { method: 'DELETE' })
 
-  if (error) throw new Error(error.message)
-  return (data ?? []) as OlsProject[]
-}
-
-export async function deleteProject(id: string): Promise<void> {
-  const { error } = await supabase.from('ols_projects').delete().eq('id', id)
-  if (error) throw new Error(error.message)
-}
-
-export async function loadProjectCalculations(projectId: string): Promise<OlsCalculation[]> {
-  const { data, error } = await supabase
-    .from('ols_calculations')
-    .select('id, project_id, surface_type, params, features, created_at')
-    .eq('project_id', projectId)
-
-  if (error) throw new Error(error.message)
-  return (data ?? []) as OlsCalculation[]
-}
+export const loadProjectCalculations = (projectId: string) =>
+  api<OlsCalculation[]>(`/${encodeURIComponent(projectId)}/calculations`)
 
 // ── Calculations ──────────────────────────────────────────────────────────────
 
-/**
- * Upsert a surface calculation.
- * Calls the `upsert_calculation` RPC which stores both the raw UTM features (JSONB)
- * and a WGS84 MultiPolygon geometry (PostGIS) built from the GeoJSON FeatureCollection.
- */
+/** Upsert the calculated features of one surface (one row per project + surface type). */
 export async function saveCalculation(
   projectId: string,
   surfaceType: SurfaceType,
   params: unknown,
   features: SurfaceFeature[],
-  wkid: number,
 ): Promise<string> {
-  const geojsonFc = featuresToGeoJSON(features, wkid)
-
-  const { data, error } = await supabase.rpc('upsert_calculation', {
-    p_project_id: projectId,
-    p_surface_type: surfaceType,
-    p_params: params,
-    p_features: features,
-    p_geojson_fc: geojsonFc,
-  })
-
-  if (error) throw new Error(error.message)
-  return data as string
+  const r = await api<{ id: string }>(
+    `/${encodeURIComponent(projectId)}/calculations/${surfaceType}`,
+    { method: 'PUT', body: JSON.stringify({ params, features }) },
+  )
+  return r.id
 }

@@ -50,7 +50,7 @@ export default function SaveProjectBar({ classification, code, arpElevation }: P
       await Promise.all(
         saves.map(([surfaceType, features]) =>
           features && features.length > 0
-            ? saveCalculation(pid!, surfaceType, {}, features, wkid)
+            ? saveCalculation(pid!, surfaceType, {}, features)
             : Promise.resolve(),
         ),
       )
