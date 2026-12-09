@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { useLayerStore } from '@/store/layerStore'
 import { parseRunwayGeoJSON } from '@/lib/parseRunwayGeoJSON'
+import { crsDef, implausibleReason, isSupportedWkid, SUPPORTED_CRS_HINT } from '@/map/projection'
 import { useBasemapStore, BASEMAP_LABELS, type BasemapId } from '@/store/basemapStore'
 import InputLayersPanel from './InputLayersPanel'
 import LayerList from './LayerList'
@@ -34,7 +35,13 @@ export default function RunwayPanel({ direction, onDirectionChange }: Props) {
       try {
         const raw = JSON.parse(e.target?.result as string)
         const { runway, detectedWkid } = parseRunwayGeoJSON(raw, 2548.0, 2546.5)
-        if (detectedWkid) setSR(detectedWkid)
+        // Without a crs member the file is read in the CRS typed in the WKID field.
+        const fileWkid = detectedWkid ?? wkid
+        for (const p of [runway.centerlineStart, runway.centerlineEnd, runway.threshold]) {
+          const reason = implausibleReason(p.x, p.y, fileWkid)
+          if (reason) throw new Error(reason)
+        }
+        setSR(fileWkid)
         const input: RunwayInput = { ...runway, direction }
         setRunwayInput(input)
       } catch (err) {
@@ -97,12 +104,26 @@ export default function RunwayPanel({ direction, onDirectionChange }: Props) {
                 <span className="text-neutral-400">WKID (CRS)</span>
                 <input
                   type="number"
-                  value={wkid}
-                  onChange={(e) => setSR(parseInt(e.target.value) || 32618)}
+                  defaultValue={wkid}
+                  key={wkid}
+                  title={`Supported: ${SUPPORTED_CRS_HINT}`}
+                  onBlur={(e) => {
+                    const typed = e.target.value
+                    const v = parseInt(typed)
+                    if (isSupportedWkid(v)) {
+                      setSR(v)
+                      setError(null)
+                    } else {
+                      e.target.value = String(wkid)
+                      setError(`EPSG:${typed || '?'} is not supported. Use ${SUPPORTED_CRS_HINT}.`)
+                    }
+                  }}
+                  onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }}
                   className="w-24 bg-neutral-800 border border-neutral-600 rounded-sm px-2 py-0.5
                              text-right text-neutral-100 focus:outline-hidden focus:border-blue-500"
                 />
               </div>
+              <p className="text-[10px] text-neutral-500 text-right">{crsDef(wkid)?.name ?? 'Unsupported CRS'}</p>
             </div>
 
             <div

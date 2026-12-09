@@ -1,5 +1,5 @@
 import type { SurfaceFeature } from '@ols/geometry'
-import { utmToWGS84 } from './projection'
+import { projectedToWGS84 } from './projection'
 
 type GeoJSONPolygon = {
   type: 'Feature'
@@ -32,7 +32,7 @@ export function featuresToGeoJSON(features: SurfaceFeature[], wkid: number): Geo
       geometry: {
         type: 'Polygon',
         coordinates: f.geometry.map((ring) => {
-          const coords: [number, number][] = ring.map((pt) => utmToWGS84(pt.x, pt.y, wkid))
+          const coords: [number, number][] = ring.map((pt) => projectedToWGS84(pt.x, pt.y, wkid))
           // GeoJSON spec: exterior rings must be counterclockwise.
           // Our geometry produces clockwise rings for certain azimuths; reverse them.
           if (signedAreaUTM(ring) < 0) coords.reverse()

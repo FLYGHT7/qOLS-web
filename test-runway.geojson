@@ -1,25 +1,49 @@
 {
   "type": "FeatureCollection",
-  "crs": { "type": "name", "properties": { "name": "urn:ogc:def:crs:EPSG::32618" }},
+  "name": "SKBO RWY 13L-31R (approximate)",
+  "crs": {
+    "type": "name",
+    "properties": {
+      "name": "urn:ogc:def:crs:EPSG::32618"
+    }
+  },
   "features": [
     {
       "type": "Feature",
       "geometry": {
         "type": "LineString",
         "coordinates": [
-          [991500, 556000, 2548],
-          [991500, 558800, 2548]
+          [
+            597071.63,
+            518761.83,
+            2548
+          ],
+          [
+            594046.93,
+            521040.41,
+            2548
+          ]
         ]
       },
-      "properties": { "name": "runway" }
+      "properties": {
+        "name": "runway 31R-13L",
+        "note": "El Dorado (SKBO) RWY 13L/31R, APPROXIMATE thresholds (PilotNav, not the AIP). Test data only, not for operational use."
+      }
     },
     {
       "type": "Feature",
       "geometry": {
         "type": "Point",
-        "coordinates": [991500, 558800, 2548]
+        "coordinates": [
+          594046.93,
+          521040.41,
+          2548
+        ]
       },
-      "properties": { "name": "threshold" }
+      "properties": {
+        "name": "threshold 13L",
+        "note": "El Dorado (SKBO) RWY 13L/31R, APPROXIMATE thresholds (PilotNav, not the AIP). Test data only, not for operational use."
+      }
     }
   ]
 }

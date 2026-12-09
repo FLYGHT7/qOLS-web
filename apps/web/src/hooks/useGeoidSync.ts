@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { useLayerStore } from '@/store/layerStore'
-import { utmToWGS84 } from '@/map/projection'
+import { projectedToWGS84 } from '@/map/projection'
 import { API_BASE } from '@/lib/apiBase'
 
 /**
@@ -18,7 +18,7 @@ export function useGeoidSync(): void {
     if (x === undefined || y === undefined) return
     let lng: number, lat: number
     try {
-      ;[lng, lat] = utmToWGS84(x, y, wkid)
+      ;[lng, lat] = projectedToWGS84(x, y, wkid)
     } catch {
       return // unsupported CRS: keep the previous value
     }

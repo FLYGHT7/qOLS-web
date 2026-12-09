@@ -61,7 +61,7 @@ Cesium viewer in `MapView.tsx` (lazy-loaded chunk). Performance rules, measured 
 - Runway/threshold/pending entities live in their own `CustomDataSource`s; never scan `viewer.entities`.
 - Mutable Cesium objects owned by a viewer go in a module `WeakMap<Viewer, …>`, not in React refs (React Compiler lint).
 
-UTM coordinates are reprojected to WGS84 through `projection.ts` (one cached proj4 converter per zone). Cesium assets are served from `/cesium` (see `vite.config.ts`). `VITE_CESIUM_ION_TOKEN` is public by design: restrict it by URL in Cesium ion.
+Projected coordinates are reprojected to WGS84 through `projectedToWGS84` in `projection.ts` (one cached proj4 converter per CRS). A threshold elevation more than 50 m from the terrain under it shows a warning (`terrainCheck.ts`). Cesium assets are served from `/cesium` (see `vite.config.ts`). `VITE_CESIUM_ION_TOKEN` is public by design: restrict it by URL in Cesium ion.
 
 ### API and persistence
 Saved projects live in PostgreSQL behind `/api/projects`. There is **no login**: each browser creates a random token (`lib/ownerToken.ts`, sent as `X-Owner-Token`) and the API stores only its SHA-256, so every browser sees and deletes only its own projects. Max 100 projects per owner. Migrations are plain `NNN-name.sql` files applied by `npm run migrate`.
@@ -77,7 +77,9 @@ Every surface follows this sequence (mirroring all qOLS scripts):
 
 ## CRS constraint
 
-All geometry math runs in projected coordinates (metres). Never pass WGS84 lon/lat into geometry functions. GeoJSON uploads must be transformed to the current projected CRS (`spatialReferenceWkid` in `layerStore`) before being stored.
+All geometry math runs in projected coordinates (metres). Never pass WGS84 lon/lat into geometry functions. Like qOLS (which calculates in the QGIS project CRS), the app calculates in the CRS of the input: supported CRSs are UTM WGS 84 (EPSG:326xx/327xx) and Colombian MAGNA-SIRGAS (EPSG:3114–3118, 9377), registered in `apps/web/src/map/projection.ts` with their EPSG areas of use. To add one, add its proj4 string and area there (check with `projinfo EPSG:xxxx`).
+
+GeoJSON uploads are rejected when a point falls outside the area of use of its declared CRS (`implausibleReason`): that catches coordinates labelled with the wrong CRS. Test fixtures: `test-runway.geojson` (EPSG:32618) and `test-runway-epsg3116.geojson` are El Dorado RWY 13L/31R with approximate thresholds, so terrain checks are meaningful.
 
 ## ICAO surfaces reference
 

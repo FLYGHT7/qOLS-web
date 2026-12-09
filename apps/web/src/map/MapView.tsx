@@ -12,6 +12,8 @@ import { useGeoidSync } from '@/hooks/useGeoidSync'
 import { layerStyles, LAYER_ORDER } from './layerStyles'
 import MapLegend from '@/components/MapLegend'
 import { attachPerfHud } from './perfHud'
+import { projectedToWGS84 } from './projection'
+import { elevationMismatch, type ElevationMismatch } from './terrainCheck'
 
 /** Basemap imagery layers per viewer: each provider is created once, then only shown/hidden. */
 const basemapLayers = new WeakMap<Cesium.Viewer, Map<BasemapId, Cesium.ImageryLayer>>()
@@ -22,6 +24,8 @@ interface SceneParts {
   runways: Cesium.CustomDataSource
   thresholds: Cesium.CustomDataSource
   pending: Cesium.CustomDataSource
+  /** Cesium World Terrain, when the ion token is set (it loads asynchronously). */
+  terrain?: Cesium.Terrain
 }
 const sceneParts = new WeakMap<Cesium.Viewer, SceneParts>()
 
@@ -53,10 +57,13 @@ export default function MapView({ className }: { className?: string }) {
   const wkid = useLayerStore((s) => s.spatialReferenceWkid)
   const geoidN = useLayerStore((s) => s.geoidN)
   const arpElevation = useLayerStore((s) => s.runwayInput?.arpElevation ?? 0)
+  const threshold = useLayerStore((s) => s.runwayInput?.threshold)
   useGeoidSync()
 
   type Popup = { x: number; y: number; label: string; surfaceType: SurfaceType }
   const [popup, setPopup] = useState<Popup | null>(null)
+  /** Threshold elevation far from the ground under it: wrong Z0 or coordinates in the wrong CRS. */
+  const [mismatch, setMismatch] = useState<ElevationMismatch | null>(null)
 
   const drawMode = useDrawStore((s) => s.mode)
   const pendingStart = useDrawStore((s) => s.pendingStart)
@@ -135,15 +142,15 @@ export default function MapView({ className }: { className?: string }) {
       destination: Cesium.Cartesian3.fromDegrees(-74, 4.5, 5_000_000),
     })
 
-    if (ionToken) {
-      viewer.scene.setTerrain(Cesium.Terrain.fromWorldTerrain())
-    }
+    const terrain = ionToken ? Cesium.Terrain.fromWorldTerrain() : undefined
+    if (terrain) viewer.scene.setTerrain(terrain)
 
     const parts: SceneParts = {
       surfaces: new SurfaceLayers(viewer),
       runways: new Cesium.CustomDataSource('runways'),
       thresholds: new Cesium.CustomDataSource('thresholds'),
       pending: new Cesium.CustomDataSource('pending'),
+      terrain,
     }
     void viewer.dataSources.add(parts.runways)
     void viewer.dataSources.add(parts.thresholds)
@@ -236,6 +243,32 @@ export default function MapView({ className }: { className?: string }) {
       if (sphere) viewer.camera.flyToBoundingSphere(sphere, { duration: 0.8 })
     }
   }, [results, visibility, wkid, geoidN, exaggeration, relativeHeight])
+
+  // ── Threshold elevation vs terrain ─────────────────────────────────────
+  const thrX = threshold?.x
+  const thrY = threshold?.y
+  const thrZ = threshold?.z
+  useEffect(() => {
+    const viewer = viewerRef.current
+    const terrain = viewer && sceneParts.get(viewer)?.terrain
+    if (!terrain || thrX === undefined || thrY === undefined || thrZ === undefined) return
+    let cancelled = false
+    const check = () => {
+      let lng: number, lat: number
+      try {
+        ;[lng, lat] = projectedToWGS84(thrX, thrY, wkid)
+      } catch {
+        return
+      }
+      Cesium.sampleTerrainMostDetailed(terrain.provider, [Cesium.Cartographic.fromDegrees(lng, lat)])
+        .then(([c]) => { if (!cancelled) setMismatch(elevationMismatch(thrZ, c.height, geoidN)) })
+        .catch((err: unknown) => console.warn('Terrain check failed', err))
+    }
+    if (terrain.ready) check()
+    const off = terrain.ready ? undefined : terrain.readyEvent.addEventListener(check)
+    return () => { cancelled = true; off?.() }
+  }, [thrX, thrY, thrZ, wkid, geoidN])
+  const shownMismatch = threshold ? mismatch : null
 
   // ── Terrain vertical exaggeration (applied to surfaces too, see HeightTransform) ──
   useEffect(() => {
@@ -498,6 +531,15 @@ export default function MapView({ className }: { className?: string }) {
       {!ionToken && (
         <div className="absolute top-3 left-1/2 -translate-x-1/2 z-20 bg-neutral-900/95 border border-amber-700 rounded-lg px-4 py-2 text-xs text-amber-300 max-w-sm text-center">
           Terreno 3D requiere <code className="font-mono bg-neutral-800 px-1 rounded-sm">VITE_CESIUM_ION_TOKEN</code>
+        </div>
+      )}
+
+      {/* Threshold far from the ground: the 3D comparison against terrain would be meaningless */}
+      {shownMismatch && (
+        <div className="absolute top-3 left-1/2 -translate-x-1/2 z-20 bg-neutral-900/95 border border-red-700 rounded-lg px-4 py-2 text-xs text-red-300 max-w-md text-center">
+          El umbral está a {shownMismatch.thresholdM.toFixed(0)} m, pero el terreno debajo está a ~{shownMismatch.terrainM.toFixed(0)} m
+          (diferencia {Math.abs(shownMismatch.thresholdM - shownMismatch.terrainM).toFixed(0)} m).
+          Revisa Z0 o el CRS de las coordenadas.
         </div>
       )}
 

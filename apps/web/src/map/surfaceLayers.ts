@@ -1,7 +1,7 @@
 import * as Cesium from 'cesium'
 import type { SurfaceFeature } from '@ols/geometry'
 import type { SurfaceType } from '@/types/surfaces'
-import { utmToWGS84 } from './projection'
+import { projectedToWGS84 } from './projection'
 import { layerStyles } from './layerStyles'
 import { diffLayers, type BuiltLayer } from './layerDiff'
 
@@ -114,7 +114,7 @@ export class SurfaceLayers {
     const { geoidN, exaggeration, relativeHeight } = height
     const toCartesian = (ring: SurfaceFeature['geometry'][number]) =>
       ring.map((p) => {
-        const [lng, lat] = utmToWGS84(p.x, p.y, wkid)
+        const [lng, lat] = projectedToWGS84(p.x, p.y, wkid)
         const ellipsoidal = p.z + geoidN
         return Cesium.Cartesian3.fromDegrees(lng, lat, (ellipsoidal - relativeHeight) * exaggeration + relativeHeight)
       })
