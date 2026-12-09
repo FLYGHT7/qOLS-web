@@ -1,6 +1,6 @@
 import { Router } from 'express'
 import { z } from 'zod'
-import { calcApproach, calcConical, calcInnerHorizontal, calcOuterHorizontal, calcTakeOff, calcTransitional, calcOFZ } from '@ols/geometry'
+import { calculateSurface } from '@ols/geometry'
 
 const router = Router()
 
@@ -136,39 +136,7 @@ router.post('/', (req, res, next) => {
       return
     }
 
-    const { surface, params } = parsed.data
-    let features
-
-    switch (surface) {
-      case 'approach':
-        features = calcApproach(params)
-        break
-      case 'conical':
-        features = calcConical(params)
-        break
-      case 'innerHorizontal':
-        features = calcInnerHorizontal(params)
-        break
-      case 'innerHorizontalConical':
-        features = [
-          ...calcInnerHorizontal({ runway: params.runway, radiusM: params.ihRadiusM, heightM: params.ihHeightM }),
-          ...calcConical({ runway: params.runway, radiusM: params.conicRadiusM, heightM: params.conicHeightM }),
-        ]
-        break
-      case 'outerHorizontal':
-        features = calcOuterHorizontal(params)
-        break
-      case 'takeOff':
-        features = calcTakeOff(params)
-        break
-      case 'transitional':
-        features = calcTransitional(params)
-        break
-      case 'ofz':
-        features = calcOFZ(params)
-        break
-    }
-
+    const features = calculateSurface(parsed.data)
     res.json({ features })
   } catch (err) {
     next(err)
