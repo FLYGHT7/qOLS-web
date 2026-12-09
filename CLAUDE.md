@@ -4,80 +4,60 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this project is
 
-A browser-based web application that recreates the **qOLS QGIS plugin** using open-source WebGIS libraries. It generates ICAO Annex 14 Obstacle Limitation Surfaces (OLS) for airport runways — 8 types of 3D polygon surfaces computed from a runway centerline and threshold points in a projected coordinate system (UTM).
+A browser-based web application that recreates the **qOLS QGIS plugin**. It generates ICAO Annex 14 Obstacle Limitation Surfaces (OLS) for airport runways: 8 types of 3D polygon surfaces computed from a runway centerline and threshold points in a projected coordinate system (UTM).
 
 The reference implementation (Python/QGIS) lives at `C:\Users\andre\Desktop\proyectos\flight\qOLS`. All geometry logic must produce identical results to that codebase.
 
 ## Stack
 
-- **Frontend:** React 18 + TypeScript + Vite
-- **Backend:** Express + TypeScript
-- **Map:** MapLibre GL JS (`maplibre-gl`) — open source, Apache 2.0, no API key required
-- **Projection:** proj4 (`proj4`) — UTM ↔ WGS84 conversion for MapLibre GeoJSON input
-- **State:** Zustand
-- **Styling:** Tailwind CSS + Calcite Design System
-- **Testing:** Vitest
+- **Web:** React 19 + TypeScript 6 + Vite 8, **Cesium** (3D map), proj4 (UTM ↔ WGS84), Zustand, Tailwind CSS 4, Vitest 5
+- **API:** Express 5 + zod 4 + `pg`, run with **Node 26 native TypeScript** (`node src/server.ts`, no build step, no tsx)
+- **Database:** PostgreSQL 17 (saved projects only; JSONB, no PostGIS)
+- **Deploy:** Contabo VPS (systemd + nginx), shipped by GitHub Actions. See `deploy/README.md`.
 
 ## Monorepo structure
 
 ```
-frontend/   ← Vite + React SPA
-backend/    ← Express API
+apps/web/          React SPA (Vite). src/{components,store,map,api,hooks,lib,export,types}
+apps/api/          Express API. src/{routes,db,middleware,rules}, migrations/, test/
+packages/geometry/ @ols/geometry: the ONLY place surface math lives (+ its Vitest tests)
+deploy/            systemd unit, nginx vhost, release receiver, VPS install README
+compose.yaml       local PostgreSQL for development
 ```
 
-No `shared/` package — API types live in `frontend/src/types/api.ts`.
+Node comes from `.nvmrc` (26). The system `nodejs` may be broken on this machine; use fnm:
+`export PATH=$HOME/.local/bin:$PATH; eval "$(fnm env)"; fnm use 26`.
 
 ## Commands
 
 ```bash
-# Frontend
-cd frontend && npm run dev        # Vite dev server (port 5173)
-cd frontend && npm run build      # production build
-cd frontend && npm test           # Vitest (geometry unit tests)
-cd frontend && npm run test:watch # watch mode
-
-# Backend
-cd backend && npm run dev         # tsx watch (port 3001)
-cd backend && npm run build       # tsc output to dist/
-
-# From root
-npm run dev    # starts both with concurrently
-npm test       # runs frontend Vitest suite
+npm run dev          # web (5173) + api (3001); Vite proxies /api to the API
+npm run build        # production build of the web app
+npm test             # geometry (Vitest) + api (node:test)
+npm run lint         # eslint (web)
+npm run typecheck    # tsc in every workspace
+npm run db:up        # docker compose up -d db   (needs QOLS_LOCAL_DB_PASSWORD, see apps/api/.env.example)
+npm run migrate      # apply apps/api/migrations/*.sql
 ```
 
 ## Architecture rules
 
-### `frontend/src/geometry/` — the geometry engine
+### `packages/geometry` is the single source of truth
+All surfaces are pure functions `(params) => SurfaceFeature[]`. **No React, no DOM, no map library.** Relative imports must include the `.ts` extension and syntax must be erasable (`erasableSyntaxOnly`), because Node runs the files directly. The API calculates with this package (`POST /api/calculate`); the web only imports its types and `dist2d`. Never copy geometry into an app.
 
-This is the core of the project. **Zero imports from `@arcgis/core` or React are allowed here.**
+`math.ts` provides `project`, `azimuthDeg`, `arcPoints`, `racetrackRing`. The math is a direct port of the qOLS Python scripts in `qOLS/qols/scripts/`; when in doubt, read the corresponding `.py` file.
 
-All surfaces are pure functions:
-```typescript
-(params: XParams): SurfaceFeature[]
-```
-Returns `SurfaceFeature[]` — each with a `geometry: Ring3D[]` and a `label`. The ArcGIS layer code consumes these and converts them to `Graphic` objects.
+### ICAO rules
+Served by the API from `apps/api/src/rules/*.json` (`GET /api/rules/:name`) and read in the web via `hooks/useIcaoRules.ts`. Never hardcode ICAO values in forms.
 
-The math is a direct TypeScript port from the qOLS Python scripts in `qOLS/qols/scripts/`. When in doubt about correct behavior, read the corresponding `.py` file.
+### Web state (Zustand, `apps/web/src/store/`)
+`surfaceStore` (active surface + results), `layerStore` (runway input, projected CRS), `projectStore`, `drawStore`, `basemapStore`, `buildingStore`, `geometryLayerStore`.
 
-`geometry/math.ts` provides `project`, `azimuthDeg`, `arcPoints`, `racetrackRing` — these replace `QgsPoint.project()` and `QgsCircularString` from the Python version.
+### Map (`apps/web/src/map/`)
+Cesium viewer in `MapView.tsx`; surfaces are drawn by `cesiumSurfaces.ts`. UTM coordinates are reprojected to WGS84 through `projection.ts`. Cesium assets are served from `/cesium` (see `vite.config.ts`). `VITE_CESIUM_ION_TOKEN` is public by design: restrict it by URL in Cesium ion.
 
-### `frontend/src/rules/` — ICAO rule system
-
-`manager.ts` fetches the active rule set from the backend API and merges any user overrides on top — same logic as qOLS `_get_merged_defaults`. Never hardcode ICAO values in surface files; always read from here.
-
-### `frontend/src/store/` — Zustand
-
-- `surfaceStore`: active surface type, per-surface params, last calculation result
-- `layerStore`: parsed runway/threshold `Point3D[]` from GeoJSON upload, current projected CRS
-
-### `frontend/src/map/` — MapLibre wiring
-
-One GeoJSON source + fill layer per surface type, added on `map.on('load')`. Each calculation updates the source via `source.setData()`. Coordinates are reprojected from UTM to WGS84 via `projection.ts` before being fed to MapLibre. Basemap: CARTO Dark Matter (free, no key).
-
-### `backend/` — Express API
-
-Thin layer. Serves rule set JSON files from `backend/src/rules/`. Future: persist calculation sessions.
-Rule JSON files live in `backend/src/rules/` — the backend owns the data.
+### API and persistence
+Saved projects live in PostgreSQL behind `/api/projects`. There is **no login**: each browser creates a random token (`lib/ownerToken.ts`, sent as `X-Owner-Token`) and the API stores only its SHA-256, so every browser sees and deletes only its own projects. Max 100 projects per owner. Migrations are plain `NNN-name.sql` files applied by `npm run migrate`.
 
 ## Geometry calculation pattern
 
@@ -90,7 +70,7 @@ Every surface follows this sequence (mirroring all qOLS scripts):
 
 ## CRS constraint
 
-All geometry math runs in projected coordinates (metres). Never pass WGS84 lon/lat into geometry functions. GeoJSON uploads must be transformed to the map's current `SpatialReference` before being stored in `layerStore`.
+All geometry math runs in projected coordinates (metres). Never pass WGS84 lon/lat into geometry functions. GeoJSON uploads must be transformed to the current projected CRS (`spatialReferenceWkid` in `layerStore`) before being stored.
 
 ## ICAO surfaces reference
 
@@ -107,7 +87,7 @@ All geometry math runs in projected coordinates (metres). Never pass WGS84 lon/l
 
 ## Testing
 
-Geometry functions must have Vitest unit tests in `frontend/src/geometry/__tests__/`. Baseline test pattern: use a true N–S runway (start at origin, end at `{x:0, y:1000, z:0}`) so expected coordinates can be verified arithmetically.
+Geometry functions must have Vitest unit tests in `packages/geometry/test/`. Baseline test pattern: use a true N–S runway (start at origin, end at `{x:0, y:1000, z:0}`) so expected coordinates can be verified arithmetically.
 
 ## UI decisions — do not repeat past mistakes
 
@@ -137,7 +117,7 @@ The QGIS plugin exposes elevation fields (Z0, ZE, ARPH) per-surface tab, not in 
 `InputLayersPanel.tsx` contains only: runway layer selector, threshold layer selector, draw buttons, and Confirm Runway button. No elevation inputs, no direction toggle (direction is in `RunwayPanel`), no feature list (that's `LayerList`).
 
 ### ICAO values that DO vary by classification and code
-Width, slopes, section lengths, radii — these come from `backend/src/rules/icao_annex14.json` via the `rules` prop. Never hardcode them in form files. Source of truth: `qOLS/qols/surfaces/approach.py` and `qOLS/qols/surfaces/icao.py`.
+Width, slopes, section lengths, radii — these come from `apps/api/src/rules/icao_annex14.json` via the `rules` prop. Never hardcode them in form files. Source of truth: `qOLS/qols/surfaces/approach.py` and `qOLS/qols/surfaces/icao.py`.
 
 **Approach surface (source: `approach.py`):**
 | | NI-1 | NI-2 | NI-3/4 | NP-1/2 | NP-3/4 | CAT I-1/2 | CAT I-3 | CAT I-4 | CAT II/III-3/4 |
@@ -181,6 +161,6 @@ Skills in `.agents/skills/` are automatically applied during development:
 |---|---|
 | `react-vite-expert` | Component structure, Vite config, bundle optimization |
 | `react-state-management` | Zustand store design, selector patterns |
-| `ui-design` | Sidebar panels, form inputs, Calcite component use |
+| `ui-design` | Sidebar panels, form inputs |
 | `ux-design` | Parameter form flow, error feedback, direction toggles |
 | `test-automation-expert` | Vitest tests for geometry, Express route tests |

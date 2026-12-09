@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { listProjects, loadProjectCalculations, deleteProject } from '@/api/projects'
 import type { OlsProject, OlsCalculation } from '@/api/projects'
 import { useSurfaceStore } from '@/store/surfaceStore'
@@ -41,10 +41,6 @@ export default function ProjectsDrawer() {
     }
   }
 
-  useEffect(() => {
-    if (open) fetchProjects()
-  }, [open])
-
   async function handleLoad(project: OlsProject) {
     setLoadingId(project.id)
     try {
@@ -81,7 +77,7 @@ export default function ProjectsDrawer() {
     <>
       <div className="px-3 py-2 border-b border-neutral-700 shrink-0">
         <button
-          onClick={() => setOpen((v) => !v)}
+          onClick={() => { const next = !open; setOpen(next); if (next) fetchProjects() }}
           className="w-full text-left text-[10px] text-neutral-500 uppercase tracking-wider
                      hover:text-neutral-300 transition-colors flex items-center justify-between"
         >
