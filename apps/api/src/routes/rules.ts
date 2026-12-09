@@ -4,7 +4,7 @@ import { join, extname, basename } from 'node:path'
 
 const router = Router()
 
-const RULES_DIR = join(__dirname, '..', 'rules')
+const RULES_DIR = join(import.meta.dirname, '..', 'rules')
 
 router.get('/', async (_req, res, next) => {
   try {

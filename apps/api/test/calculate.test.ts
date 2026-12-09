@@ -1,0 +1,54 @@
+import { after, before, describe, it } from 'node:test'
+import assert from 'node:assert/strict'
+import type { Server } from 'node:http'
+import type { AddressInfo } from 'node:net'
+import { createApp } from '../src/app.ts'
+
+const fakePool = { query: async () => ({ rows: [], rowCount: 0 }) } as never
+
+describe('api (no database)', () => {
+  let server: Server
+  let base = ''
+
+  before(async () => {
+    server = createApp({ pool: fakePool, revision: 'test' }).listen(0, '127.0.0.1')
+    await new Promise((resolve) => server.once('listening', resolve))
+    base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
+  })
+  after(() => new Promise((resolve) => server.close(resolve)))
+
+  const post = (body: unknown) =>
+    fetch(`${base}/api/calculate`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+
+  it('lists rule sets', async () => {
+    const res = await fetch(`${base}/api/rules`)
+    assert.equal(res.status, 200)
+    assert.ok(((await res.json()) as { names: string[] }).names.includes('icao_annex14'))
+  })
+
+  it('returns 404 for an unknown rule set and 400 for a bad name', async () => {
+    assert.equal((await fetch(`${base}/api/rules/nope`)).status, 404)
+    assert.equal((await fetch(`${base}/api/rules/bad.name`)).status, 400)
+  })
+
+  it('calculates a valid outer horizontal surface', async () => {
+    const res = await post({ surface: 'outerHorizontal', params: { arpPoint: { x: 0, y: 0, z: 0 }, radiusM: 15000, heightM: 150 } })
+    assert.equal(res.status, 200)
+    assert.ok(((await res.json()) as { features: unknown[] }).features.length > 0)
+  })
+
+  it('rejects non-finite numbers', async () => {
+    const res = await fetch(`${base}/api/calculate`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: '{"surface":"outerHorizontal","params":{"arpPoint":{"x":0,"y":0,"z":0},"radiusM":1e999,"heightM":150}}',
+    })
+    assert.equal(res.status, 400)
+  })
+
+  it('reports health with the revision', async () => {
+    const res = await fetch(`${base}/api/health`)
+    assert.equal(res.status, 200)
+    assert.deepEqual(await res.json(), { status: 'ok', revision: 'test', db: 'ok' })
+  })
+})

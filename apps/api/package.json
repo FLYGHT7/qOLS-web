@@ -1,22 +1,24 @@
 {
   "name": "@ols/api",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "private": true,
+  "type": "module",
   "scripts": {
-    "dev": "tsx watch src/index.ts",
-    "build": "tsc && cp -r src/rules dist/rules",
-    "start": "node dist/index.js"
+    "dev": "node --watch --env-file-if-exists=.env src/server.ts",
+    "start": "node src/server.ts",
+    "migrate": "node --env-file-if-exists=.env src/db/migrate.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "node --env-file-if-exists=.env --test test/"
   },
   "dependencies": {
     "@ols/geometry": "*",
-    "cors": "^2.8.6",
     "express": "^5.3.0",
+    "pg": "^8.23.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",
-    "@types/node": "^22.20.7",
-    "tsx": "^4.23.15"
+    "@types/node": "^26.0.0",
+    "@types/pg": "^8.23.1"
   }
 }
