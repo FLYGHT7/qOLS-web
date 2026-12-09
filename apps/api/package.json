@@ -1,5 +1,5 @@
 {
-  "name": "@ols/backend",
+  "name": "@ols/api",
   "version": "0.0.1",
   "private": true,
   "scripts": {
@@ -16,7 +16,6 @@
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",
     "@types/node": "^22.20.7",
-    "tsx": "^4.23.15",
-    "typescript": "^7.0.2"
+    "tsx": "^4.23.15"
   }
 }

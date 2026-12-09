@@ -6,7 +6,9 @@ import path from 'node:path'
 
 // Cesium is installed at the monorepo root, not inside frontend/node_modules.
 // vite-plugin-cesium can't find it there, so we replace it with this inline plugin.
-const cesiumBuildDir = resolve(import.meta.dirname, '../node_modules/cesium/Build/Cesium')
+import { createRequire } from 'node:module'
+const require = createRequire(import.meta.url)
+const cesiumBuildDir = resolve(path.dirname(require.resolve('cesium/package.json')), 'Build/Cesium')
 
 const MIME: Record<string, string> = {
   '.js':    'application/javascript',
