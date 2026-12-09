@@ -10,6 +10,7 @@ import type { SurfaceType } from '@/types/surfaces'
 import { syncSurfaceEntities, clearEntitiesByType, SURFACE_TYPE_PROP, ENTITY_TYPE_PROP } from './cesiumSurfaces'
 import { layerStyles, LAYER_ORDER } from './layerStyles'
 import MapLegend from '@/components/MapLegend'
+import { attachPerfHud } from './perfHud'
 
 export default function MapView({ className }: { className?: string }) {
   const containerRef = useRef<HTMLDivElement>(null)
@@ -106,8 +107,10 @@ export default function MapView({ className }: { className?: string }) {
     }
 
     viewerRef.current = viewer
+    const detachPerfHud = attachPerfHud(viewer)
 
     return () => {
+      detachPerfHud()
       viewer.destroy()
       viewerRef.current = null
       cesiumDiv.remove()
