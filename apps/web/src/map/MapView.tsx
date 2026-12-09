@@ -7,13 +7,25 @@ import { useGeometryLayerStore } from '@/store/geometryLayerStore'
 import { useBasemapStore, BASEMAP_TILE_URLS, type BasemapId } from '@/store/basemapStore'
 import { useBuildingStore } from '@/store/buildingStore'
 import type { SurfaceType } from '@/types/surfaces'
-import { syncSurfaceEntities, clearEntitiesByType, SURFACE_TYPE_PROP, ENTITY_TYPE_PROP } from './cesiumSurfaces'
+import { SurfaceLayers, isSurfacePick } from './surfaceLayers'
 import { layerStyles, LAYER_ORDER } from './layerStyles'
 import MapLegend from '@/components/MapLegend'
 import { attachPerfHud } from './perfHud'
 
 /** Basemap imagery layers per viewer: each provider is created once, then only shown/hidden. */
 const basemapLayers = new WeakMap<Cesium.Viewer, Map<BasemapId, Cesium.ImageryLayer>>()
+
+/** Scene objects owned by one viewer (outside React state: they are mutable Cesium objects). */
+interface SceneParts {
+  surfaces: SurfaceLayers
+  runways: Cesium.CustomDataSource
+  thresholds: Cesium.CustomDataSource
+  pending: Cesium.CustomDataSource
+}
+const sceneParts = new WeakMap<Cesium.Viewer, SceneParts>()
+
+/** Geoid undulation N (m) added to AMSL heights; wired to the store in the terrain phase. */
+const geoidN = 0
 
 export default function MapView({ className }: { className?: string }) {
   const containerRef = useRef<HTMLDivElement>(null)
@@ -103,6 +115,17 @@ export default function MapView({ className }: { className?: string }) {
       viewer.scene.setTerrain(Cesium.Terrain.fromWorldTerrain())
     }
 
+    const parts: SceneParts = {
+      surfaces: new SurfaceLayers(viewer),
+      runways: new Cesium.CustomDataSource('runways'),
+      thresholds: new Cesium.CustomDataSource('thresholds'),
+      pending: new Cesium.CustomDataSource('pending'),
+    }
+    void viewer.dataSources.add(parts.runways)
+    void viewer.dataSources.add(parts.thresholds)
+    void viewer.dataSources.add(parts.pending)
+    sceneParts.set(viewer, parts)
+
     viewerRef.current = viewer
     const detachPerfHud = attachPerfHud(viewer)
 
@@ -164,36 +187,33 @@ export default function MapView({ className }: { className?: string }) {
   }, [drawMode])
 
   // ── OLS surfaces sync ──────────────────────────────────────────────────
+  // Only recalculated layers are rebuilt; visibility is primitive.show. The camera flies only
+  // to newly calculated surfaces, so hiding/showing a layer never moves the view.
   useEffect(() => {
     const viewer = viewerRef.current
-    if (!viewer) return
-
-    LAYER_ORDER.forEach((type: SurfaceType) => {
-      syncSurfaceEntities(viewer, type, results[type] ?? [], visibility[type] ?? true, wkid)
-    })
-
-    const hasSurfaces = viewer.entities.values.some(
-      (e) => e.properties?.getValue(Cesium.JulianDate.now())?.[SURFACE_TYPE_PROP] !== undefined,
-    )
-    if (hasSurfaces) {
-      viewer.zoomTo(viewer.entities).catch(() => {/* ignore */})
+    const parts = viewer && sceneParts.get(viewer)
+    if (!viewer || !parts) return
+    const created = parts.surfaces.sync(results, visibility, wkid, geoidN, LAYER_ORDER)
+    if (created.length) {
+      const sphere = parts.surfaces.boundingSphere(created)
+      if (sphere) viewer.camera.flyToBoundingSphere(sphere, { duration: 0.8 })
     }
-    viewer.scene.requestRender()
   }, [results, visibility, wkid])
 
   // ── Runway / threshold entities sync ──────────────────────────────────
   useEffect(() => {
     const viewer = viewerRef.current
-    if (!viewer) return
+    const parts = viewer && sceneParts.get(viewer)
+    if (!viewer || !parts) return
 
-    clearEntitiesByType(viewer, 'runway')
-    clearEntitiesByType(viewer, 'threshold')
+    parts.runways.entities.removeAll()
+    parts.thresholds.entities.removeAll()
 
     for (const rwy of runways) {
       const selected = rwy.id === selectedRunwayId
       const color = selected ? Cesium.Color.YELLOW : Cesium.Color.fromCssColorString('#9ca3af')
-      viewer.entities.add({
-        properties: { [ENTITY_TYPE_PROP]: 'runway', id: rwy.id },
+      parts.runways.entities.add({
+        id: rwy.id,
         polyline: {
           positions: [
             Cesium.Cartesian3.fromDegrees(rwy.start.lng, rwy.start.lat),
@@ -212,8 +232,8 @@ export default function MapView({ className }: { className?: string }) {
 
     for (const thr of thresholds) {
       const selected = thr.id === selectedThresholdId
-      viewer.entities.add({
-        properties: { [ENTITY_TYPE_PROP]: 'threshold', id: thr.id },
+      parts.thresholds.entities.add({
+        id: thr.id,
         position: Cesium.Cartesian3.fromDegrees(thr.position.lng, thr.position.lat),
         point: {
           pixelSize: 12,
@@ -230,13 +250,13 @@ export default function MapView({ className }: { className?: string }) {
   // ── Pending draw point ────────────────────────────────────────────────
   useEffect(() => {
     const viewer = viewerRef.current
-    if (!viewer) return
+    const parts = viewer && sceneParts.get(viewer)
+    if (!viewer || !parts) return
 
-    clearEntitiesByType(viewer, 'pending')
+    parts.pending.entities.removeAll()
 
     if (pendingStart) {
-      viewer.entities.add({
-        properties: { [ENTITY_TYPE_PROP]: 'pending' },
+      parts.pending.entities.add({
         position: Cesium.Cartesian3.fromDegrees(pendingStart.lng, pendingStart.lat),
         point: {
           pixelSize: 12,
@@ -294,29 +314,23 @@ export default function MapView({ className }: { className?: string }) {
         return
       }
 
-      // Entity picking for popup / selection
+      // Picking: surfaces are primitives (id = SurfacePick), runway/threshold are entities.
       const picked = viewer.scene.pick(e.position)
-      if (Cesium.defined(picked) && picked.id instanceof Cesium.Entity) {
-        const now = Cesium.JulianDate.now()
-        const props = picked.id.properties?.getValue(now)
-
-        if (props?.[ENTITY_TYPE_PROP] === 'runway') {
-          gl.selectRunway(props.id)
+      const id: unknown = picked?.id
+      if (isSurfacePick(id)) {
+        setPopup({ x: e.position.x, y: e.position.y, label: id.label, surfaceType: id.surfaceType })
+        return
+      }
+      const parts = sceneParts.get(viewer)
+      if (id instanceof Cesium.Entity && parts) {
+        if (parts.runways.entities.contains(id)) {
+          gl.selectRunway(id.id)
           setPopup(null)
           return
         }
-        if (props?.[ENTITY_TYPE_PROP] === 'threshold') {
-          gl.selectThreshold(props.id)
+        if (parts.thresholds.entities.contains(id)) {
+          gl.selectThreshold(id.id)
           setPopup(null)
-          return
-        }
-        if (props?.[SURFACE_TYPE_PROP]) {
-          setPopup({
-            x: e.position.x,
-            y: e.position.y,
-            label: props.label ?? 'Surface',
-            surfaceType: props[SURFACE_TYPE_PROP] as SurfaceType,
-          })
           return
         }
       }
