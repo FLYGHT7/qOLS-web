@@ -113,7 +113,7 @@ export default function MapView({ className }: { className?: string }) {
     // Surfaces are hidden where terrain is in front of them: they visibly cut into hills.
     viewer.scene.globe.depthTestAgainstTerrain = true
 
-    ;(viewer.cesiumWidget.creditContainer as HTMLElement).style.display = 'none'
+    // Credits stay visible: OSM, OpenTopoMap, EOX and Cesium ion all require attribution.
 
     // Controls (measured: the grabbed ground point stays under the cursor in 3D, tilted 3D and 2D):
     //   Left drag              → pan (grab the map; spins the globe only when zoomed far out)
@@ -179,8 +179,8 @@ export default function MapView({ className }: { className?: string }) {
         new Cesium.UrlTemplateImageryProvider({
           url: cfg.url,
           subdomains: cfg.subdomains,
-          credit: new Cesium.Credit('© CARTO © OpenStreetMap contributors'),
-          maximumLevel: 19,
+          credit: new Cesium.Credit(cfg.credit, true),
+          maximumLevel: cfg.maximumLevel,
         }),
       )
       viewer.imageryLayers.lowerToBottom(layer)

@@ -13,7 +13,7 @@ interface Props {
 
 type InputMode = 'draw' | 'upload'
 
-const BASEMAPS: BasemapId[] = ['dark', 'light', 'voyager', 'satellite']
+const BASEMAPS: BasemapId[] = ['streets', 'topo', 'satellite']
 
 export default function RunwayPanel({ direction, onDirectionChange }: Props) {
   const setRunwayInput = useLayerStore((s) => s.setRunwayInput)
@@ -145,7 +145,7 @@ export default function RunwayPanel({ direction, onDirectionChange }: Props) {
       {/* ── BASEMAP section ──────────────────────────────────────────── */}
       <div className="border-t border-neutral-700 px-3 pt-2.5 pb-2 shrink-0">
         <p className="text-[9px] font-semibold text-neutral-500 uppercase tracking-widest mb-2">Basemap</p>
-        <div className="grid grid-cols-2 gap-1">
+        <div className="grid grid-cols-3 gap-1">
           {BASEMAPS.map((b) => (
             <button
               key={b}
