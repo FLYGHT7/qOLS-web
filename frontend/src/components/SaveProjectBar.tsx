@@ -69,15 +69,15 @@ export default function SaveProjectBar({ classification, code, arpElevation }: P
         value={projectName}
         onChange={(e) => setProjectName(e.target.value)}
         placeholder="Project name…"
-        className="flex-1 min-w-0 bg-neutral-800 border border-neutral-600 rounded px-2 py-1
+        className="flex-1 min-w-0 bg-neutral-800 border border-neutral-600 rounded-sm px-2 py-1
                    text-xs text-neutral-200 placeholder-neutral-600
-                   focus:outline-none focus:border-blue-500"
+                   focus:outline-hidden focus:border-blue-500"
       />
       <button
         onClick={handleSave}
         disabled={saving || !hasResults}
         className="shrink-0 bg-emerald-700 hover:bg-emerald-600 disabled:bg-neutral-700
-                   disabled:text-neutral-500 text-white text-xs font-medium px-3 py-1 rounded
+                   disabled:text-neutral-500 text-white text-xs font-medium px-3 py-1 rounded-sm
                    transition-colors"
       >
         {saving ? 'Saving…' : 'Save'}

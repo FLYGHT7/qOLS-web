@@ -75,10 +75,10 @@ export default function LayerList() {
           return (
             <div
               key={type}
-              className="flex items-center gap-2 px-2 py-1 rounded hover:bg-neutral-800 group"
+              className="flex items-center gap-2 px-2 py-1 rounded-sm hover:bg-neutral-800 group"
             >
               <span
-                className="w-3 h-3 rounded-sm shrink-0 border border-white/20"
+                className="w-3 h-3 rounded-xs shrink-0 border border-white/20"
                 style={{ backgroundColor: color }}
               />
               <span className={`flex-1 text-[11px] truncate ${visible ? 'text-neutral-200' : 'text-neutral-600'}`}>
@@ -117,7 +117,7 @@ function FeatureRow({
   return (
     <div
       onClick={onSelect}
-      className={`flex items-center gap-2 px-2 py-1 rounded cursor-pointer transition-colors ${
+      className={`flex items-center gap-2 px-2 py-1 rounded-sm cursor-pointer transition-colors ${
         selected ? 'bg-neutral-700 text-neutral-100' : 'hover:bg-neutral-800 text-neutral-400'
       }`}
     >

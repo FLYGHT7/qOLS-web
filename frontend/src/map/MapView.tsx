@@ -399,8 +399,8 @@ export default function MapView({ className }: { className?: string }) {
       {/* Ion token missing banner when buildings requested */}
       {buildingEnabled && !ionToken && (
         <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-20 bg-neutral-900/95 border border-amber-700 rounded-lg px-4 py-2 text-xs text-amber-300 max-w-sm text-center">
-          Agrega <code className="font-mono bg-neutral-800 px-1 rounded">VITE_CESIUM_ION_TOKEN</code> en{' '}
-          <code className="font-mono bg-neutral-800 px-1 rounded">.env.local</code> para ver edificios 3D
+          Agrega <code className="font-mono bg-neutral-800 px-1 rounded-sm">VITE_CESIUM_ION_TOKEN</code> en{' '}
+          <code className="font-mono bg-neutral-800 px-1 rounded-sm">.env.local</code> para ver edificios 3D
         </div>
       )}
 
@@ -413,9 +413,9 @@ export default function MapView({ className }: { className?: string }) {
           className="absolute z-20 pointer-events-auto"
           style={{ left: popup.x + 12, top: popup.y - 40 }}
         >
-          <div className="bg-neutral-900/95 backdrop-blur-sm border border-neutral-600 rounded-lg px-3 py-2 shadow-xl flex items-center gap-2">
+          <div className="bg-neutral-900/95 backdrop-blur-xs border border-neutral-600 rounded-lg px-3 py-2 shadow-xl flex items-center gap-2">
             <span
-              className="w-2.5 h-2.5 rounded-sm shrink-0"
+              className="w-2.5 h-2.5 rounded-xs shrink-0"
               style={{
                 backgroundColor: layerStyles[popup.surfaceType]['fill-color'],
                 boxShadow: `0 0 0 1px ${layerStyles[popup.surfaceType]['fill-outline-color']}`,

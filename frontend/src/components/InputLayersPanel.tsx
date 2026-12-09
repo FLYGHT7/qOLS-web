@@ -62,7 +62,7 @@ export default function InputLayersPanel({ direction }: Props) {
     <div className="space-y-4">
       {/* ── Active draw mode banner ──────────────────────────────────── */}
       {drawLabel && (
-        <div className="flex items-center justify-between bg-yellow-900/40 border border-yellow-600 rounded px-2 py-1.5">
+        <div className="flex items-center justify-between bg-yellow-900/40 border border-yellow-600 rounded-sm px-2 py-1.5">
           <span className="text-xs text-yellow-300">{drawLabel}</span>
           <button onClick={cancelDraw} className="text-[10px] text-yellow-500 hover:text-yellow-300">Cancel</button>
         </div>
@@ -90,8 +90,8 @@ export default function InputLayersPanel({ direction }: Props) {
             <select
               value={selectedRunwayId ?? ''}
               onChange={(e) => selectRunway(e.target.value || null)}
-              className="flex-1 bg-neutral-800 border border-neutral-600 rounded px-2 py-1
-                         text-xs text-neutral-200 focus:outline-none focus:border-blue-500"
+              className="flex-1 bg-neutral-800 border border-neutral-600 rounded-sm px-2 py-1
+                         text-xs text-neutral-200 focus:outline-hidden focus:border-blue-500"
             >
               {runways.map((r) => (
                 <option key={r.id} value={r.id}>{r.name}</option>
@@ -101,7 +101,7 @@ export default function InputLayersPanel({ direction }: Props) {
               onClick={() => selectedRunwayId && removeRunway(selectedRunwayId)}
               disabled={!selectedRunwayId}
               className="px-2 py-1 text-xs bg-neutral-700 hover:bg-red-900 text-neutral-400
-                         hover:text-white rounded transition-colors disabled:opacity-40"
+                         hover:text-white rounded-sm transition-colors disabled:opacity-40"
             >✕</button>
           </div>
         )}
@@ -135,8 +135,8 @@ export default function InputLayersPanel({ direction }: Props) {
             <select
               value={selectedThresholdId ?? ''}
               onChange={(e) => selectThreshold(e.target.value || null)}
-              className="flex-1 bg-neutral-800 border border-neutral-600 rounded px-2 py-1
-                         text-xs text-neutral-200 focus:outline-none focus:border-blue-500"
+              className="flex-1 bg-neutral-800 border border-neutral-600 rounded-sm px-2 py-1
+                         text-xs text-neutral-200 focus:outline-hidden focus:border-blue-500"
             >
               {thresholds.map((t) => (
                 <option key={t.id} value={t.id}>{t.name}</option>
@@ -146,7 +146,7 @@ export default function InputLayersPanel({ direction }: Props) {
               onClick={() => selectedThresholdId && removeThreshold(selectedThresholdId)}
               disabled={!selectedThresholdId}
               className="px-2 py-1 text-xs bg-neutral-700 hover:bg-red-900 text-neutral-400
-                         hover:text-white rounded transition-colors disabled:opacity-40"
+                         hover:text-white rounded-sm transition-colors disabled:opacity-40"
             >✕</button>
           </div>
         )}

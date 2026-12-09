@@ -24,7 +24,7 @@ export default function ExportButton() {
       title={hasResults ? 'Download GeoJSON (QGIS compatible)' : 'Calculate at least one surface first'}
       className="shrink-0 bg-neutral-700 hover:bg-neutral-600 disabled:bg-neutral-800
                  disabled:text-neutral-600 text-neutral-200 text-xs font-medium px-3 py-1
-                 rounded transition-colors"
+                 rounded-sm transition-colors"
     >
       ↓ GeoJSON
     </button>

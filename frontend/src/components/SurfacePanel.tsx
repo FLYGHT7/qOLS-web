@@ -122,7 +122,7 @@ export default function SurfacePanel({ rules, cls, code }: Props) {
         {/* Clear all */}
         <button
           onClick={() => clearResults()}
-          className="w-full bg-neutral-700 hover:bg-neutral-600 text-neutral-400 text-xs py-1.5 rounded transition-colors"
+          className="w-full bg-neutral-700 hover:bg-neutral-600 text-neutral-400 text-xs py-1.5 rounded-sm transition-colors"
         >
           Clear all surfaces
         </button>

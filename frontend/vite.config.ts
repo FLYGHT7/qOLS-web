@@ -6,7 +6,7 @@ import path from 'node:path'
 
 // Cesium is installed at the monorepo root, not inside frontend/node_modules.
 // vite-plugin-cesium can't find it there, so we replace it with this inline plugin.
-const cesiumBuildDir = resolve(__dirname, '../node_modules/cesium/Build/Cesium')
+const cesiumBuildDir = resolve(import.meta.dirname, '../node_modules/cesium/Build/Cesium')
 
 const MIME: Record<string, string> = {
   '.js':    'application/javascript',
@@ -42,7 +42,7 @@ export default defineConfig({
       },
       // Production build: copy Cesium assets into dist/cesium/
       async closeBundle() {
-        const outDir = resolve(__dirname, 'dist/cesium')
+        const outDir = resolve(import.meta.dirname, 'dist/cesium')
         await fs.promises.cp(cesiumBuildDir, outDir, { recursive: true })
       },
     },
@@ -52,7 +52,7 @@ export default defineConfig({
     CESIUM_BASE_URL: JSON.stringify('/cesium'),
   },
   resolve: {
-    alias: { '@': resolve(__dirname, 'src') },
+    alias: { '@': resolve(import.meta.dirname, 'src') },
   },
   server: {
     proxy: {

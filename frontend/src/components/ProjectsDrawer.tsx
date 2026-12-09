@@ -114,14 +114,14 @@ export default function ProjectsDrawer() {
                   onClick={() => handleLoad(p)}
                   disabled={loadingId === p.id}
                   className="text-[10px] px-2 py-0.5 bg-blue-700 hover:bg-blue-600 disabled:bg-neutral-700
-                             text-white rounded transition-colors"
+                             text-white rounded-sm transition-colors"
                 >
                   {loadingId === p.id ? '…' : 'Load'}
                 </button>
                 <button
                   onClick={() => handleDelete(p)}
                   className="text-[10px] px-2 py-0.5 bg-neutral-700 hover:bg-red-800
-                             text-neutral-300 rounded transition-colors"
+                             text-neutral-300 rounded-sm transition-colors"
                 >
                   ✕
                 </button>

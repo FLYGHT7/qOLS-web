@@ -44,7 +44,7 @@ export default function OuterHorizontalForm({ runway, hasRunway }: Props) {
       <button
         onClick={calculate}
         disabled={!hasRunway}
-        className={`w-full mt-1 text-xs font-medium py-2 rounded transition-colors ${
+        className={`w-full mt-1 text-xs font-medium py-2 rounded-sm transition-colors ${
           hasRunway ? 'bg-blue-600 hover:bg-blue-500 text-white' : 'bg-neutral-700 text-neutral-500 cursor-not-allowed'
         }`}
       >

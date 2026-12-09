@@ -34,12 +34,12 @@ export default function MapLegend() {
                 key={type}
                 onClick={() => toggleVisibility(type)}
                 title={visible ? 'Hide surface' : 'Show surface'}
-                className={`flex items-center gap-2 w-full text-left rounded px-1 py-0.5
+                className={`flex items-center gap-2 w-full text-left rounded-sm px-1 py-0.5
                             hover:bg-neutral-800 transition-colors
                             ${visible ? '' : 'opacity-40'}`}
               >
                 <span
-                  className="w-3 h-3 rounded-sm shrink-0"
+                  className="w-3 h-3 rounded-xs shrink-0"
                   style={{
                     backgroundColor: style['fill-color'],
                     boxShadow: `0 0 0 1px ${style['fill-outline-color']}`,

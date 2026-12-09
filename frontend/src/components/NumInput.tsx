@@ -51,8 +51,8 @@ export default function NumInput({ label, value, unit, onChange, step = 1, min, 
         if (e.key === 'ArrowUp') { e.preventDefault(); const v = (parseFloat(text) || 0) + step; setText(String(v)); onChange(v) }
         if (e.key === 'ArrowDown') { e.preventDefault(); const v = (parseFloat(text) || 0) - step; if (min === undefined || v >= min) { setText(String(v)); onChange(v) } }
       }}
-      className={`bg-neutral-800 border border-neutral-600 rounded px-2 py-0.5 text-right text-neutral-100
-                 focus:outline-none focus:border-blue-500 disabled:opacity-40 ${stacked ? 'w-full' : 'w-24'}`}
+      className={`bg-neutral-800 border border-neutral-600 rounded-sm px-2 py-0.5 text-right text-neutral-100
+                 focus:outline-hidden focus:border-blue-500 disabled:opacity-40 ${stacked ? 'w-full' : 'w-24'}`}
     />
   )
 

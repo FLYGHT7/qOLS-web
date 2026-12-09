@@ -99,8 +99,8 @@ export default function RunwayPanel({ direction, onDirectionChange }: Props) {
                   type="number"
                   value={wkid}
                   onChange={(e) => setSR(parseInt(e.target.value) || 32618)}
-                  className="w-24 bg-neutral-800 border border-neutral-600 rounded px-2 py-0.5
-                             text-right text-neutral-100 focus:outline-none focus:border-blue-500"
+                  className="w-24 bg-neutral-800 border border-neutral-600 rounded-sm px-2 py-0.5
+                             text-right text-neutral-100 focus:outline-hidden focus:border-blue-500"
                 />
               </div>
             </div>

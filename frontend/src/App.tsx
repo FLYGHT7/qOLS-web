@@ -39,7 +39,7 @@ export default function App() {
   const arpElevation = runwayInput?.arpElevation ?? 0
 
   const tabBtnCls =
-    'w-7 h-7 flex items-center justify-center rounded text-neutral-400 hover:text-white ' +
+    'w-7 h-7 flex items-center justify-center rounded-sm text-neutral-400 hover:text-white ' +
     'hover:bg-neutral-700 transition-colors shrink-0 text-base leading-none'
 
   return (
@@ -156,8 +156,8 @@ export default function App() {
               <select
                 value={cls}
                 onChange={(e) => setCls(e.target.value as RunwayClassification)}
-                className="w-full bg-neutral-800 border border-neutral-600 rounded px-2 py-1.5 text-xs text-neutral-200
-                           focus:outline-none focus:border-blue-500"
+                className="w-full bg-neutral-800 border border-neutral-600 rounded-sm px-2 py-1.5 text-xs text-neutral-200
+                           focus:outline-hidden focus:border-blue-500"
               >
                 {CLASSIFICATIONS.map((c) => (
                   <option key={c} value={c}>{c}</option>
@@ -166,7 +166,7 @@ export default function App() {
             </div>
             <div className="flex items-center gap-2">
               <label className="text-[10px] text-neutral-500 uppercase shrink-0">Code</label>
-              <div className="flex rounded overflow-hidden border border-neutral-600">
+              <div className="flex rounded-sm overflow-hidden border border-neutral-600">
                 {CODES.map((c) => (
                   <button
                     key={c}
