@@ -61,14 +61,10 @@ describe('calcApproach', () => {
     expect(Math.abs(farLeft.x)).toBeCloseTo(140 + 3000 * 0.15, 0)
   })
 
-  it('approach extends outward (North) from threshold for direction=0', () => {
-    const [f] = calcApproach(baseParams)
-    const ring = f.geometry[0]
-    // Runway start=(0,0) → end=(0,3000) points North.
-    // Threshold is at north end (y=3000). direction=0 → surface extends further North.
-    // Near edge = threshold + 60m offset in fwd (North) direction → y ≈ 3060.
-    const nearLeft = ring[0]
-    expect(nearLeft.y).toBeCloseTo(3060, 0)
+  it('extends North past the end for direction=-1 (End to Start)', () => {
+    const [f] = calcApproach({ ...baseParams, runway: { ...runway, direction: -1 } })
+    // Threshold at the north end (y=3000); near edge = 60 m further North.
+    expect(f.geometry[0][0].y).toBeCloseTo(3060, 0)
   })
 
   it('returns 2 features when section 2 is active', () => {

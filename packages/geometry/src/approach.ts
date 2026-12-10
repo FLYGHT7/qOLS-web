@@ -35,20 +35,10 @@ export function calcApproach(p: ApproachParams): SurfaceFeature[] {
   const slope2 = secondSectionSlopePct / 100
   const divR = divergencePct / 100  // per side
 
-  // Threshold nearest-end detection determines which way is "outward" (away from runway).
-  // Then direction=0 reverses outwardAz to point PAST the threshold; direction=-1 keeps it.
-  // Mirrors Python approach-surface-UTM.py lines 232-244.
+  // As approach-surface-UTM.py: `direction` alone picks the side. 0 = beyond the start of the
+  // centerline, -1 = beyond its end. The threshold must be the one on that side (see runway.ts).
   const fwd = azimuthDeg(runway.centerlineStart, runway.centerlineEnd)
-  const distToStart = Math.hypot(
-    runway.threshold.x - runway.centerlineStart.x,
-    runway.threshold.y - runway.centerlineStart.y,
-  )
-  const distToEnd = Math.hypot(
-    runway.threshold.x - runway.centerlineEnd.x,
-    runway.threshold.y - runway.centerlineEnd.y,
-  )
-  const outwardAz = distToStart <= distToEnd ? fwd : (fwd + 180) % 360
-  const az = runway.direction === 0 ? (outwardAz + 180) % 360 : outwardAz
+  const az = runway.direction === 0 ? (fwd + 180) % 360 : fwd
 
   const Z0 = runway.threshold.z
   const pt0: Pt = { ...runway.threshold }

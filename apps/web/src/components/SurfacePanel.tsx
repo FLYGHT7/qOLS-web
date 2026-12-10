@@ -48,10 +48,9 @@ export default function SurfacePanel({ rules, cls, code }: Props) {
   const runwayInput = useLayerStore((s) => s.runwayInput)
   const [expanded, setExpanded] = useState(true)
 
-  // Key forces form remount (state reset) when classification or code changes
-  const formKey = `${cls}-${code}`
-
   const runway: RunwayInput = runwayInput ?? EMPTY_RUNWAY
+  // Key forces form remount (state reset) when classification, code or the loaded elevations change.
+  const formKey = [cls, code, runway.threshold.z, runway.runwayEndElevation, runway.arpElevation].join('-')
   const hasRunway = !!runwayInput
   const hasResults = SURFACE_TYPES.some((t) => results[t]?.length)
 

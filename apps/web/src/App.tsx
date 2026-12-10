@@ -90,6 +90,7 @@ export default function App() {
             key={session}
             direction={direction}
             onDirectionChange={handleDirectionChange}
+            onDetectDirection={setDirection}
             cls={cls}
             onClsChange={setCls}
             code={code}

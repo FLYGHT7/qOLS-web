@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { thresholdSide, type RunwayInput } from '@ols/geometry'
 import { Plus, Trash2 } from 'lucide-react'
 import { useGeometryLayerStore } from '@/store/geometryLayerStore'
 import { useDrawStore } from '@/store/drawStore'
@@ -7,9 +8,11 @@ import { wgs84ToUTM } from '@/map/projection'
 
 interface Props {
   direction: 0 | -1
+  /** Called when a new runway/threshold pair is confirmed, with the end the threshold is on. */
+  onDetectDirection: (d: 0 | -1) => void
 }
 
-export default function InputLayersPanel({ direction }: Props) {
+export default function InputLayersPanel({ direction, onDetectDirection }: Props) {
   const {
     runways, thresholds,
     selectedRunwayId, selectedThresholdId,
@@ -34,19 +37,29 @@ export default function InputLayersPanel({ direction }: Props) {
     }
 
     const start = wgs84ToUTM(selectedRunway.start.lng,           selectedRunway.start.lat)
-    const end   = wgs84ToUTM(selectedRunway.end.lng,             selectedRunway.end.lat)
-    const thr   = wgs84ToUTM(selectedThreshold.position.lng,     selectedThreshold.position.lat)
+    const end   = wgs84ToUTM(selectedRunway.end.lng,             selectedRunway.end.lat, start.wkid)
+    const thr   = wgs84ToUTM(selectedThreshold.position.lng,     selectedThreshold.position.lat, start.wkid)
 
     setSR(start.wkid)
     const prev = useLayerStore.getState().runwayInput
-    setRunwayInput({
+    const input: RunwayInput = {
       centerlineStart:    { x: start.x, y: start.y, z: 0 },
       centerlineEnd:      { x: end.x,   y: end.y,   z: 0 },
       threshold:          { x: thr.x,   y: thr.y,   z: prev?.threshold.z ?? 2548.0 },
       runwayEndElevation: prev?.runwayEndElevation ?? 2546.5,
       arpElevation:       prev?.arpElevation       ?? 2548.0,
       direction,
-    })
+    }
+    // A new pair of points sets the landing direction from the threshold; otherwise keep the toggle.
+    const same = (a?: { x: number; y: number }, b?: { x: number; y: number }) => a?.x === b?.x && a?.y === b?.y
+    const isNew = !same(prev?.centerlineStart, input.centerlineStart)
+      || !same(prev?.centerlineEnd, input.centerlineEnd)
+      || !same(prev?.threshold, input.threshold)
+    if (isNew) {
+      input.direction = thresholdSide(input)
+      onDetectDirection(input.direction)
+    }
+    setRunwayInput(input)
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedRunwayId, selectedThresholdId, direction])
 

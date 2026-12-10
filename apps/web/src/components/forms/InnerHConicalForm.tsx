@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import NumInput from '@/components/NumInput'
-import type { RunwayInput } from '@ols/geometry'
+import { conicalAboveInnerHorizontal, type RunwayInput } from '@ols/geometry'
 import type { IcaoRuleSet, RunwayClassification, AerodromeCode } from '@/types/api'
 import { useSurfaceStore } from '@/store/surfaceStore'
 import CalculateButton from '@/components/CalculateButton'
@@ -19,8 +19,16 @@ export default function InnerHConicalForm({ runway, hasRunway, rules, cls, code 
   const ihBase = rules.inner_horizontal.height_m  // 45 m
   const [ihRadiusM, setIhRadiusM] = useState(rules.inner_horizontal.radius_m[cls][code])
   const [ihHeightM, setIhHeightM] = useState(ihBase + arph)
-  const [conicRadiusM, setConicRadiusM] = useState(rules.conical.default_radius_m)
   const [conicHeightM, setConicHeightM] = useState(rules.conical.height_m[cls][code])
+  const [typedConicRadius, setConicRadiusM] = useState<number | null>(null)
+  const conicRadiusM = typedConicRadius ?? conicalAboveInnerHorizontal({
+    arpElevation: arph,
+    innerRadiusM: ihRadiusM,
+    heightM: conicHeightM,
+    slopePct: rules.conical.slope_pct,
+  }).radiusM
+  // The conical rises from the inner horizontal, wherever its height was set.
+  const conicTopM = ihHeightM + conicHeightM
 
   function calculate() {
     if (!hasRunway) return
@@ -29,7 +37,7 @@ export default function InnerHConicalForm({ runway, hasRunway, rules, cls, code 
       ihRadiusM,
       ihHeightM,
       conicRadiusM,
-      conicHeightM,
+      conicHeightM: conicTopM,
     })
   }
 
@@ -44,7 +52,9 @@ export default function InnerHConicalForm({ runway, hasRunway, rules, cls, code 
       <p className="pt-1 text-xs font-semibold text-neutral-200">Conical</p>
       <NumInput label="Radius" value={conicRadiusM} unit="m" onChange={setConicRadiusM} />
       <NumInput label="Height" value={conicHeightM} unit="m" onChange={setConicHeightM} />
-      <p className="hint">Slope: {rules.conical.slope_pct}%</p>
+      <p className="hint">
+        Slope {rules.conical.slope_pct}%. Height above the inner horizontal; outer edge at {conicTopM.toFixed(1)} m AMSL.
+      </p>
       <CalculateButton type="innerHorizontalConical" disabled={!hasRunway} onClick={calculate} label="Calculate both" />
     </div>
   )

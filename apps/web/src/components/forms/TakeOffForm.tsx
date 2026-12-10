@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import NumInput from '@/components/NumInput'
-import type { RunwayInput } from '@ols/geometry'
+import { takeOffRunway, type RunwayInput } from '@ols/geometry'
 import type { AerodromeCode } from '@/types/api'
 import { useSurfaceStore } from '@/store/surfaceStore'
 import CalculateButton from '@/components/CalculateButton'
@@ -25,24 +25,24 @@ export default function TakeOffForm({ runway, hasRunway, code }: Props) {
   const runCalculation = useSurfaceStore((s) => s.calculate)
   const d = DEFAULTS[code]
 
-  const [z0, setZ0] = useState(runway.threshold.z)
+  // The surface starts at the departure end of the chosen direction, at that end's elevation.
+  const der = takeOffRunway(runway, runway.direction)
+  const [typedDerZ, setDerZ] = useState<number | null>(null)
+  const derZ = typedDerZ ?? der.threshold.z
   const [p, setP] = useState({ ...d, clearwayLengthM: 0 })
 
   const set = <K extends keyof typeof p>(k: K, v: number) => setP((prev) => ({ ...prev, [k]: v }))
 
   function calculate() {
     if (!hasRunway) return
-    const rwy = {
-      ...runway,
-      threshold: { ...runway.threshold, z: z0 },
-      runwayEndElevation: z0,  // ZE = Z0 per ICAO convention for take-off
-    }
+    const rwy = { ...der, threshold: { ...der.threshold, z: derZ }, runwayEndElevation: derZ }
     void runCalculation('takeOff', { runway: rwy, ...p })
   }
 
   return (
     <div className="space-y-2">
-      <NumInput label="DER Elevation" value={z0} unit="m" step={0.1} onChange={setZ0} />
+      <NumInput label="DER Elevation" value={derZ} unit="m" step={0.1} onChange={setDerZ} />
+      <p className="hint">Climbs past the {runway.direction === 0 ? 'end' : 'start'} of the centerline.</p>
       <hr className="border-neutral-800" />
       <NumInput label="Width Dep" value={p.initialWidthM} unit="m" onChange={(v) => set('initialWidthM', v)} />
       <NumInput label="Max Width" value={p.maxWidthM} unit="m" onChange={(v) => set('maxWidthM', v)} />

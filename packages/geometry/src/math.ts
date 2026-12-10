@@ -62,7 +62,7 @@ export function arcPoints(
  * Build a racetrack ring (two semicircular caps joined by straight sides).
  * The ring traces clockwise when the forward direction points North.
  */
-export function racetrackRing(startPt: Pt, endPt: Pt, radius: number, z: number, arcSegments = 64): Pt[] {
+export function racetrackRing(startPt: Pt, endPt: Pt, radius: number, z: number, arcSegments = 180): Pt[] {
   const fwd = azimuthDeg(startPt, endPt)
   // Semicircle at start: from right-of-start (+90°), 180° clockwise through back → left
   const arcStart = arcPoints(startPt, radius, fwd + 90, 180, z, arcSegments)

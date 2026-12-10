@@ -42,3 +42,13 @@ describe('projection', () => {
     expect(implausibleReason(0, 0, 3857)).toMatch(/not supported/)
   })
 })
+
+describe('wgs84ToUTM across a zone boundary', () => {
+  it('can keep every runway point in one zone', () => {
+    const west = wgs84ToUTM(-72.01, 4.7)
+    const east = wgs84ToUTM(-71.99, 4.7, west.wkid)
+    expect(east.wkid).toBe(west.wkid)
+    expect(east.x - west.x).toBeGreaterThan(2000)
+    expect(east.x - west.x).toBeLessThan(2400)
+  })
+})

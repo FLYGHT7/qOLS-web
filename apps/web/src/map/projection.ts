@@ -84,11 +84,12 @@ export function implausibleReason(x: number, y: number, wkid: number): string | 
 
 /**
  * Convert WGS84 [lng, lat] to UTM projected coordinates.
- * Auto-detects the UTM zone from the longitude and returns the EPSG WKID.
+ * Auto-detects the UTM zone from the longitude and returns the EPSG WKID. Pass `inWkid` for the
+ * other points of a runway: all of them must be in one zone, even across a zone boundary.
  */
-export function wgs84ToUTM(lng: number, lat: number): { x: number; y: number; wkid: number } {
+export function wgs84ToUTM(lng: number, lat: number, inWkid?: number): { x: number; y: number; wkid: number } {
   const zone = Math.floor((lng + 180) / 6) + 1
-  const wkid = lat >= 0 ? 32600 + zone : 32700 + zone
+  const wkid = inWkid ?? (lat >= 0 ? 32600 + zone : 32700 + zone)
   const [x, y] = converter(wkid).inverse([lng, lat]) as [number, number]
   return { x, y, wkid }
 }

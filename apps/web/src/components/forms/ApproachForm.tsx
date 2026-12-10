@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import NumInput from '@/components/NumInput'
-import type { RunwayInput } from '@ols/geometry'
+import { landingRunway, type RunwayInput } from '@ols/geometry'
 import type { IcaoRuleSet, RunwayClassification, AerodromeCode } from '@/types/api'
 import { useSurfaceStore } from '@/store/surfaceStore'
 import CalculateButton from '@/components/CalculateButton'
@@ -42,14 +42,14 @@ export default function ApproachForm({ runway, hasRunway, rules, cls, code }: Pr
       runwayEndElevation: ze,
       arpElevation: arph,
     }
-    void runCalculation('approach', { runway: rwy, ...p })
+    void runCalculation('approach', { runway: landingRunway(rwy), ...p })
   }
 
   return (
     <div className="space-y-2">
       <NumInput label="Width App" value={p.approachWidthM} unit="m" onChange={(v) => set('approachWidthM', v)} />
-      <NumInput label="Z0" value={z0} unit="m" step={0.1} onChange={setZ0} />
-      <NumInput label="ZE" value={ze} unit="m" step={0.1} onChange={setZe} />
+      <NumInput label="Z0 (start)" value={z0} unit="m" step={0.1} onChange={setZ0} />
+      <NumInput label="ZE (end)" value={ze} unit="m" step={0.1} onChange={setZe} />
       <NumInput label="ARPH" value={arph} unit="m" step={0.1} onChange={setArph} />
       <hr className="border-neutral-800" />
       <NumInput label="L1" value={p.firstSectionLengthM} unit="m" onChange={(v) => set('firstSectionLengthM', v)} />

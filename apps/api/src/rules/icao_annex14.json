@@ -5,7 +5,7 @@
     "height_m": 45.0,
     "radius_m": {
       "Non-instrument": { "1": 2000, "2": 2500, "3": 4000, "4": 4000 },
-      "Non-precision approach": { "1": 3000, "2": 3000, "3": 4000, "4": 4000 },
+      "Non-precision approach": { "1": 3500, "2": 3500, "3": 4000, "4": 4000 },
       "Precision Approach CAT I": {
         "1": 3500,
         "2": 3500,
@@ -85,8 +85,8 @@
       "Non-instrument": { "1": 0, "2": 0, "3": 0, "4": 0 },
       "Non-precision approach": { "1": 0, "2": 0, "3": 3600, "4": 3600 },
       "Precision Approach CAT I": {
-        "1": 0,
-        "2": 0,
+        "1": 12000,
+        "2": 12000,
         "3": 3600,
         "4": 3600
       },
@@ -100,7 +100,7 @@
     "slope2_pct": {
       "Non-instrument": { "1": 0, "2": 0, "3": 0, "4": 0 },
       "Non-precision approach": { "1": 0, "2": 0, "3": 2.5, "4": 2.5 },
-      "Precision Approach CAT I": { "1": 0, "2": 0, "3": 2.5, "4": 2.0 },
+      "Precision Approach CAT I": { "1": 3, "2": 3, "3": 2.5, "4": 2.5 },
       "Precision Approach CAT II or III": { "1": 0, "2": 0, "3": 2.5, "4": 2.5 }
     },
     "LH_m": {

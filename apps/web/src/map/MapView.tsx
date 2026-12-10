@@ -14,6 +14,7 @@ import { layerStyles, LAYER_ORDER } from './layerStyles'
 import MapControls from '@/components/MapControls'
 import { attachPerfHud } from './perfHud'
 import { projectedToWGS84 } from './projection'
+import { thresholdSide } from '@ols/geometry'
 import { elevationMismatch, type ElevationMismatch } from './terrainCheck'
 
 /** Basemap imagery layers per viewer: each provider is created once, then only shown/hidden. */
@@ -65,6 +66,10 @@ export default function MapView({ className }: { className?: string }) {
   const geoidN = useLayerStore((s) => s.geoidN)
   const arpElevation = useLayerStore((s) => s.runwayInput?.arpElevation ?? 0)
   const threshold = useLayerStore((s) => s.runwayInput?.threshold)
+  const thrZ = useLayerStore((s) => {
+    const r = s.runwayInput
+    return r && (thresholdSide(r) === 0 ? r.threshold.z : r.runwayEndElevation)
+  })
   useGeoidSync()
 
   type Popup = { x: number; y: number; label: string; surfaceType: SurfaceType }
@@ -251,11 +256,10 @@ export default function MapView({ className }: { className?: string }) {
   // ── Threshold elevation vs terrain ─────────────────────────────────────
   const thrX = threshold?.x
   const thrY = threshold?.y
-  const thrZ = threshold?.z
   useEffect(() => {
     const viewer = viewerRef.current
     const terrain = viewer && sceneParts.get(viewer)?.terrain
-    if (!terrain || thrX === undefined || thrY === undefined || thrZ === undefined) return
+    if (!terrain || thrX === undefined || thrY === undefined || thrZ == null) return
     let cancelled = false
     const check = () => {
       let lng: number, lat: number

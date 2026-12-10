@@ -15,7 +15,7 @@ export interface OuterHorizontalParams {
  */
 export function calcOuterHorizontal(p: OuterHorizontalParams): SurfaceFeature[] {
   const { arpPoint, radiusM, heightM } = p
-  // Full 360° arc approximated with 128 segments
-  const ring = arcPoints(arpPoint, radiusM, 0, 360, heightM, 128)
+  // 360 segments, as outer-horizontal.py: under 0.6 m from the true circle at 15 km
+  const ring = arcPoints(arpPoint, radiusM, 0, 360, heightM, 360)
   return [{ geometry: [ring], label: 'Outer Horizontal Surface' }]
 }

@@ -1,5 +1,5 @@
 import type { Pt, RunwayInput } from '@ols/geometry'
-import { dist2d } from '@ols/geometry'
+import { thresholdSide } from '@ols/geometry'
 
 interface GeoJSONFeatureCollection {
   type: 'FeatureCollection'
@@ -31,9 +31,7 @@ function extractWkid(crs: GeoJSONFeatureCollection['crs']): number | null {
   return m ? parseInt(m[1], 10) : null
 }
 
-function toPt(coords: number[]): Pt & { _hasZ: boolean } {
-  return { x: coords[0], y: coords[1], z: coords[2] ?? 0, _hasZ: coords[2] !== undefined }
-}
+const toPt = (coords: number[]): Pt => ({ x: coords[0], y: coords[1], z: coords[2] ?? 0 })
 
 function longestPart(coords: number[][][]): number[][] {
   return coords.reduce((best, part) => {
@@ -50,10 +48,15 @@ function longestPart(coords: number[][][]): number[][] {
   }, coords[0])
 }
 
+/**
+ * `threshold.z` of the result is the elevation of the START end (Z0) and `runwayEndElevation` that
+ * of the END (ZE). Elevations come from the file when it has Z; otherwise the defaults are kept.
+ */
 export function parseRunwayGeoJSON(
   raw: unknown,
   arpElevation: number,
   runwayEndElevation: number,
+  startElevation = arpElevation,
 ): ParseResult {
   const fc = raw as GeoJSONFeatureCollection
   if (fc.type !== 'FeatureCollection') throw new Error('Expected a GeoJSON FeatureCollection')
@@ -76,25 +79,24 @@ export function parseRunwayGeoJSON(
   if (!linePts || linePts.length < 2) throw new Error('No LineString found for runway centerline')
   if (!thresholdCoords) throw new Error('No Point found for threshold')
 
-  const centerlineStart = toPt(linePts[0])
-  const centerlineEnd = toPt(linePts[linePts.length - 1])
-  const thresholdRaw = toPt(thresholdCoords)
-
-  // Snap threshold z to the closest endpoint z only when the GeoJSON has no Z component
-  if (!thresholdRaw._hasZ) {
-    const dStart = dist2d(thresholdRaw, centerlineStart)
-    const dEnd = dist2d(thresholdRaw, centerlineEnd)
-    thresholdRaw.z = dStart < dEnd ? centerlineStart.z : centerlineEnd.z
-  }
-
-  const { _hasZ: _ignored, ...threshold } = thresholdRaw
+  const first = linePts[0]
+  const last = linePts[linePts.length - 1]
+  const centerlineStart = toPt(first)
+  const centerlineEnd = toPt(last)
+  const threshold = toPt(thresholdCoords)
+  const side = thresholdSide({
+    centerlineStart, centerlineEnd, threshold, runwayEndElevation, arpElevation, direction: 0,
+  })
+  const thresholdZ = thresholdCoords[2]
+  const z0 = (side === 0 ? thresholdZ : undefined) ?? first[2] ?? startElevation
+  const ze = (side === -1 ? thresholdZ : undefined) ?? last[2] ?? runwayEndElevation
 
   return {
     runway: {
       centerlineStart,
       centerlineEnd,
-      threshold,
-      runwayEndElevation,
+      threshold: { ...threshold, z: z0 },
+      runwayEndElevation: ze,
       arpElevation,
     },
     detectedWkid: extractWkid(fc.crs),

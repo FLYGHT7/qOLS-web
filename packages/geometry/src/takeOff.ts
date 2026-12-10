@@ -32,7 +32,9 @@ export function calcTakeOff(p: TakeOffParams): SurfaceFeature[] {
   const divR = divergencePct / 100
 
   const fwd = azimuthDeg(runway.centerlineStart, runway.centerlineEnd)
-  const az = runway.direction === 0 ? fwd : (fwd + 180) % 360
+  // As take-off-surface_UTM.py: 0 = climb beyond the start of the centerline, -1 = beyond its end.
+  // `runway.threshold` is the departure end of runway (DER).
+  const az = runway.direction === 0 ? (fwd + 180) % 360 : fwd
 
   const ZE = runway.runwayEndElevation   // DER elevation (Z0 in take-off context)
   const dStart = Math.max(startDistanceM, clearwayLengthM)

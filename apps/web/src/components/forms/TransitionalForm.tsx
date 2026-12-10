@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import NumInput from '@/components/NumInput'
-import type { RunwayInput } from '@ols/geometry'
+import { landingRunway, type RunwayInput } from '@ols/geometry'
 import type { IcaoRuleSet, RunwayClassification, AerodromeCode } from '@/types/api'
 import { useSurfaceStore } from '@/store/surfaceStore'
 import CalculateButton from '@/components/CalculateButton'
@@ -37,13 +37,13 @@ export default function TransitionalForm({ runway, hasRunway, rules, cls, code }
       runwayEndElevation: ze,
       arpElevation: arph,
     }
-    void runCalculation('transitional', { runway: rwy, ...p })
+    void runCalculation('transitional', { runway: landingRunway(rwy), ...p })
   }
 
   return (
     <div className="space-y-2">
-      <NumInput label="Z0" value={z0} unit="m" step={0.1} onChange={setZ0} />
-      <NumInput label="ZE" value={ze} unit="m" step={0.1} onChange={setZe} />
+      <NumInput label="Z0 (start)" value={z0} unit="m" step={0.1} onChange={setZ0} />
+      <NumInput label="ZE (end)" value={ze} unit="m" step={0.1} onChange={setZe} />
       <NumInput label="ARPH" value={arph} unit="m" step={0.1} onChange={setArph} />
       <hr className="border-neutral-800" />
       <NumInput label="Width App" value={p.approachWidthM} unit="m" onChange={(v) => set('approachWidthM', v)} />

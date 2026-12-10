@@ -75,6 +75,18 @@ Every surface follows this sequence (mirroring all qOLS scripts):
 3. Determine outward azimuth based on `direction` (0 = past centerlineEnd, -1 = past centerlineStart)
 4. Project polygon vertices with `project(pt, distanceM, azimuthDeg)`
 
+## Direction and elevations (`packages/geometry/src/runway.ts`)
+
+The surface functions are literal ports of the qOLS scripts; `runway.ts` adapts the user's input to them. Forms must go through it.
+
+- Stored runway: `threshold.z` = elevation of the START end (Z0), `runwayEndElevation` = END end (ZE).
+- `direction` 0 = landing / departing Start → End. It is set from the threshold position when a runway is loaded or drawn.
+- Approach and transitional use `landingRunway` (threshold on the landing side, Z0/ZE swapped for End → Start); OFZ uses `ofzRunway` (its script reads direction the other way round); take-off uses `takeOffRunway` (starts at the departure end).
+- Conical: radius = inner radius + height / slope; outer edge = ARP + 45 + height (`conicalAboveInnerHorizontal`).
+- Deliberately not copied from qOLS: the transitional script's fixed 2% / 15% approach edge and the OFZ balked-landing half width for code 1-2.
+
+`test/parity.test.ts` compares against polygons produced by the real qOLS scripts (`test/oracle/qols_oracle.py`, no QGIS needed).
+
 ## CRS constraint
 
 All geometry math runs in projected coordinates (metres). Never pass WGS84 lon/lat into geometry functions. Like qOLS (which calculates in the QGIS project CRS), the app calculates in the CRS of the input: supported CRSs are UTM WGS 84 (EPSG:326xx/327xx) and Colombian MAGNA-SIRGAS (EPSG:3114–3118, 9377), registered in `apps/web/src/map/projection.ts` with their EPSG areas of use. To add one, add its proj4 string and area there (check with `projinfo EPSG:xxxx`).
@@ -138,24 +150,22 @@ The QGIS plugin exposes elevation fields (Z0, ZE, ARPH) per-surface tab, not in 
 ### ICAO values that DO vary by classification and code
 Width, slopes, section lengths, radii — these come from `apps/api/src/rules/icao_annex14.json` via the `rules` prop. Never hardcode them in form files. Source of truth: `qOLS/qols/surfaces/approach.py` and `qOLS/qols/surfaces/icao.py`.
 
-**Approach surface (source: `approach.py`):**
+**Approach surface (source: `rules/icao_annex14.json`, then `approach.py`):**
 | | NI-1 | NI-2 | NI-3/4 | NP-1/2 | NP-3/4 | CAT I-1/2 | CAT I-3 | CAT I-4 | CAT II/III-3/4 |
 |---|---|---|---|---|---|---|---|---|---|
 | Width (m) | 60 | 80 | 150 | 140 | 280 | 140 | 280 | 280 | 280 |
 | L1 (m) | 1600 | 2500 | 3000 | 2500 | 3000 | 3000 | 3000 | 3000 | 3000 |
-| L2 (m) | 0 | 0 | 0 | 0 | 3600 | **0** | 3600 | 3600 | 3600 |
+| L2 (m) | 0 | 0 | 0 | 0 | 3600 | 12000 | 3600 | 3600 | 3600 |
 | LH (m) | 0 | 0 | 0 | 0 | 8400 | **0** | 8400 | 8400 | 8400 |
 | Slope1 (%) | 5 | 4 | 3.33/2.5 | 3.33 | 2 | 2.5 | 2 | 2 | 2 |
-| Slope2 (%) | 0 | 0 | 0 | 0 | 2.5 | **0** | 2.5 | **2.0** | 2.5 |
+| Slope2 (%) | 0 | 0 | 0 | 0 | 2.5 | 3 | 2.5 | 2.5 | 2.5 |
 
-Note: CAT I Code 1&2 has NO second section (L2=0, slope2=0) — previous JSON incorrectly had L2=12000, slope2=3.
+Where qOLS disagrees with itself, the web follows `qOLS/qols/rules/icao_annex14.json`: it is what the plugin shows by default and overrides `approach.py` / `icao.py`.
 
-**Inner Horizontal radius (source: `icao.py`):**
+**Inner Horizontal radius (source: `rules/icao_annex14.json`):**
 | Non-instrument | Non-precision | CAT I / CAT II/III |
 |---|---|---|
-| 1:2000, 2:2500, 3-4:4000 | **1-2:3000**, 3-4:4000 | 1-2:3500, 3-4:4000 |
-
-Note: Non-precision Code 1&2 = 3000 m (NOT 3500 — previous JSON was wrong).
+| 1:2000, 2:2500, 3-4:4000 | 1-2:3500, 3-4:4000 | 1-2:3500, 3-4:4000 |
 
 **Conical height (source: `icao.py`):**
 | Non-instrument | Non-precision | CAT I / CAT II/III |

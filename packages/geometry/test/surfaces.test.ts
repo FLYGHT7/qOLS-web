@@ -192,9 +192,9 @@ describe('calcOuterHorizontal', () => {
     expect(calcOuterHorizontal({ arpPoint, radiusM: 15000, heightM: 45 })).toHaveLength(1)
   })
 
-  it('ring has 129 vertices (128 segments + 1)', () => {
+  it('ring has 361 vertices (360 segments + 1)', () => {
     const [f] = calcOuterHorizontal({ arpPoint, radiusM: 15000, heightM: 45 })
-    expect(f.geometry[0]).toHaveLength(129)
+    expect(f.geometry[0]).toHaveLength(361)
   })
 
   it('all points at z = heightM', () => {

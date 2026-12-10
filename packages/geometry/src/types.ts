@@ -12,7 +12,7 @@ export interface RunwayInput {
   runwayEndElevation: number
   /** Aerodrome Reference Point elevation (ARPH). Used to compute ZIH = 45 + ARPH. */
   arpElevation: number
-  /** 0 = forward (approach from end side), -1 = reverse (approach from start side). */
+  /** qOLS `s`: 0 = Start to End (approach lies before the start), -1 = End to Start. */
   direction: 0 | -1
 }
 

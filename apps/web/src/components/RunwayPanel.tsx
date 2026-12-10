@@ -3,7 +3,7 @@ import { useLayerStore } from '@/store/layerStore'
 import { parseRunwayGeoJSON } from '@/lib/parseRunwayGeoJSON'
 import { crsDef, implausibleReason, isSupportedWkid, SUPPORTED_CRS_HINT } from '@/map/projection'
 import InputLayersPanel from './InputLayersPanel'
-import type { RunwayInput } from '@ols/geometry'
+import { thresholdSide, type RunwayInput } from '@ols/geometry'
 import type { RunwayClassification, AerodromeCode } from '@/types/api'
 
 const CLASSIFICATIONS: RunwayClassification[] = [
@@ -18,6 +18,7 @@ const CODES: AerodromeCode[] = ['1', '2', '3', '4']
 interface Props {
   direction: 0 | -1
   onDirectionChange: (d: 0 | -1) => void
+  onDetectDirection: (d: 0 | -1) => void
   cls: RunwayClassification
   onClsChange: (c: RunwayClassification) => void
   code: AerodromeCode
@@ -26,7 +27,7 @@ interface Props {
 
 type InputMode = 'draw' | 'upload'
 
-export default function RunwayPanel({ direction, onDirectionChange, cls, onClsChange, code, onCodeChange }: Props) {
+export default function RunwayPanel({ direction, onDirectionChange, onDetectDirection, cls, onClsChange, code, onCodeChange }: Props) {
   const setRunwayInput = useLayerStore((s) => s.setRunwayInput)
   const setSR = useLayerStore((s) => s.setSpatialReferenceWkid)
   const runwayInput = useLayerStore((s) => s.runwayInput)
@@ -50,7 +51,9 @@ export default function RunwayPanel({ direction, onDirectionChange, cls, onClsCh
           if (reason) throw new Error(reason)
         }
         setSR(fileWkid)
-        const input: RunwayInput = { ...runway, direction }
+        const input: RunwayInput = { ...runway, direction: 0 }
+        input.direction = thresholdSide(input)
+        onDetectDirection(input.direction)
         setRunwayInput(input)
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Parse error')
@@ -78,7 +81,7 @@ export default function RunwayPanel({ direction, onDirectionChange, cls, onClsCh
         </button>
       </div>
 
-      {mode === 'draw' && <InputLayersPanel direction={direction} />}
+      {mode === 'draw' && <InputLayersPanel direction={direction} onDetectDirection={onDetectDirection} />}
 
       {mode === 'upload' && (
         <div className="space-y-3">
@@ -142,7 +145,7 @@ export default function RunwayPanel({ direction, onDirectionChange, cls, onClsCh
 
       <div className="space-y-3 border-t border-neutral-800 pt-4">
         <fieldset className="space-y-1">
-          <legend className="mb-1 text-xs text-neutral-300">Direction</legend>
+          <legend className="mb-1 text-xs text-neutral-300">Landing / take-off direction</legend>
           <div className="grid grid-cols-2 gap-1">
             <button type="button" className="btn" aria-pressed={direction === 0} onClick={() => onDirectionChange(0)}>
               Start → End
