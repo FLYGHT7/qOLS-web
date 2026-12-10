@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import * as Cesium from 'cesium'
+import { X } from 'lucide-react'
 import { useSurfaceStore } from '@/store/surfaceStore'
 import { useLayerStore } from '@/store/layerStore'
 import { useDrawStore } from '@/store/drawStore'
@@ -10,7 +11,7 @@ import type { SurfaceType } from '@/types/surfaces'
 import { SurfaceLayers, isSurfacePick } from './surfaceLayers'
 import { useGeoidSync } from '@/hooks/useGeoidSync'
 import { layerStyles, LAYER_ORDER } from './layerStyles'
-import MapLegend from '@/components/MapLegend'
+import MapControls from '@/components/MapControls'
 import { attachPerfHud } from './perfHud'
 import { projectedToWGS84 } from './projection'
 import { elevationMismatch, type ElevationMismatch } from './terrainCheck'
@@ -28,6 +29,12 @@ interface SceneParts {
   terrain?: Cesium.Terrain
 }
 const sceneParts = new WeakMap<Cesium.Viewer, SceneParts>()
+
+const DRAW_PROMPTS = {
+  'runway-start': 'Click the first end of the runway',
+  'runway-end': 'Click the other end of the runway',
+  threshold: 'Click the threshold position',
+} as const
 
 /** Centre of the current view, used to keep the view across 2D/3D morphs. */
 function captureView(viewer: Cesium.Viewer): { lon: number; lat: number; height: number } | undefined {
@@ -73,14 +80,11 @@ export default function MapView({ className }: { className?: string }) {
 
   const basemap = useBasemapStore((s) => s.basemap)
   const projection = useBasemapStore((s) => s.projection)
-  const setProjection = useBasemapStore((s) => s.setProjection)
   const exaggeration = useBasemapStore((s) => s.verticalExaggeration)
-  const cycleExaggeration = useBasemapStore((s) => s.cycleVerticalExaggeration)
   // Exaggerate about the aerodrome level (ellipsoidal ARP height) so the runway stays in place.
   const relativeHeight = arpElevation + geoidN
 
   const buildingEnabled = useBuildingStore((s) => s.enabled)
-  const toggleBuildings = useBuildingStore((s) => s.toggleEnabled)
 
   const ionToken = import.meta.env.VITE_CESIUM_ION_TOKEN as string | undefined
 
@@ -476,75 +480,54 @@ export default function MapView({ className }: { className?: string }) {
     viewer.scene.requestRender()
   }, [buildingEnabled, ionToken])
 
-  const btnCls =
-    'w-8 h-8 rounded-lg bg-neutral-800/90 border border-neutral-700 hover:bg-neutral-700 ' +
-    'text-neutral-200 text-sm flex items-center justify-center transition-colors'
+  /** Zoom by a share of the camera height, so one step works from the globe down to the runway. */
+  function zoom(direction: 1 | -1) {
+    const viewer = viewerRef.current
+    if (!viewer) return
+    const step = viewer.camera.positionCartographic.height * 0.4
+    if (direction > 0) viewer.camera.zoomIn(step)
+    else viewer.camera.zoomOut(step)
+    viewer.scene.requestRender()
+  }
 
   return (
     <div ref={containerRef} className={`relative ${className ?? ''}`}>
-      {/* Map controls toolbar */}
-      <div className="absolute left-3 top-1/2 -translate-y-1/2 flex flex-col gap-1 z-10">
-        <button
-          className={btnCls}
-          title="Zoom in"
-          onClick={() => viewerRef.current?.camera.zoomIn(500_000)}
-        >+</button>
-        <button
-          className={btnCls}
-          title="Zoom out"
-          onClick={() => viewerRef.current?.camera.zoomOut(500_000)}
-        >−</button>
-        <button
-          className={btnCls}
-          title="Reset view"
-          onClick={() => {
-            viewerRef.current?.camera.flyHome(1)
-          }}
-        >↑</button>
-        <button
-          className={`${btnCls} ${projection === 'globe' ? 'bg-blue-700 border-blue-500 text-white' : ''}`}
-          title={projection === 'globe' ? 'Switch to flat map' : 'Switch to globe view'}
-          onClick={() => setProjection(projection === 'globe' ? 'mercator' : 'globe')}
-        >🌍</button>
-        <button
-          className={`${btnCls} ${exaggeration > 1 ? 'bg-blue-700 border-blue-500 text-white' : ''} text-[11px] font-semibold`}
-          title={`Terrain vertical exaggeration: ${exaggeration}× (click to change)`}
-          onClick={cycleExaggeration}
-        >{exaggeration}×</button>
-        <div className="w-full h-px bg-neutral-700 my-0.5" />
-        <button
-          className={`${btnCls} ${buildingEnabled ? 'bg-blue-700 border-blue-500 text-white' : ''}`}
-          title={buildingEnabled ? 'Ocultar edificios 3D' : 'Mostrar edificios 3D'}
-          onClick={toggleBuildings}
-        >🏢</button>
+      <MapControls
+        onZoomIn={() => zoom(1)}
+        onZoomOut={() => zoom(-1)}
+        onResetView={() => viewerRef.current?.camera.flyHome(1)}
+      />
+
+      {/* Drawing instructions sit on the map, where the clicks go */}
+      {drawMode !== 'none' && (
+        <div className="absolute bottom-10 left-1/2 z-30 flex w-max max-w-[90%] -translate-x-1/2 items-center gap-3
+                        rounded-lg border border-yellow-600 bg-neutral-900 py-1.5 pr-1.5 pl-3 text-xs text-yellow-200">
+          <span role="status">{DRAW_PROMPTS[drawMode]}</span>
+          <button type="button" className="btn" onClick={() => { setPendingStart(null); setMode('none') }}>
+            Cancel
+          </button>
+        </div>
+      )}
+
+      {/* Map warnings, stacked so they never cover each other */}
+      <div className="absolute top-14 left-1/2 z-20 flex w-max max-w-[min(28rem,90%)] -translate-x-1/2 flex-col gap-2 text-center text-xs">
+        {/* Without the ion token there is no terrain: surfaces cannot be checked against hills */}
+        {!ionToken && (
+          <p className="rounded-lg border border-amber-700 bg-neutral-900 px-3 py-2 text-amber-300">
+            {buildingEnabled ? 'Terrain and 3D buildings need' : '3D terrain needs'}{' '}
+            <code className="rounded-sm bg-neutral-800 px-1 font-mono">VITE_CESIUM_ION_TOKEN</code>
+          </p>
+        )}
+        {/* Threshold far from the ground: the 3D comparison against terrain would be meaningless */}
+        {shownMismatch && (
+          <p role="alert" className="rounded-lg border border-red-700 bg-neutral-900 px-3 py-2 text-red-300">
+            The threshold is at {shownMismatch.thresholdM.toFixed(0)} m but the terrain under it is at
+            about {shownMismatch.terrainM.toFixed(0)} m
+            ({Math.abs(shownMismatch.thresholdM - shownMismatch.terrainM).toFixed(0)} m apart).
+            Check Z0 or the CRS of the coordinates.
+          </p>
+        )}
       </div>
-
-      {/* Ion token missing banner when buildings requested */}
-      {buildingEnabled && !ionToken && (
-        <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-20 bg-neutral-900/95 border border-amber-700 rounded-lg px-4 py-2 text-xs text-amber-300 max-w-sm text-center">
-          Agrega <code className="font-mono bg-neutral-800 px-1 rounded-sm">VITE_CESIUM_ION_TOKEN</code> en{' '}
-          <code className="font-mono bg-neutral-800 px-1 rounded-sm">.env.local</code> para ver edificios 3D
-        </div>
-      )}
-
-      {/* Terrain needs the Cesium ion token: without it surfaces cannot be checked against hills */}
-      {!ionToken && (
-        <div className="absolute top-3 left-1/2 -translate-x-1/2 z-20 bg-neutral-900/95 border border-amber-700 rounded-lg px-4 py-2 text-xs text-amber-300 max-w-sm text-center">
-          Terreno 3D requiere <code className="font-mono bg-neutral-800 px-1 rounded-sm">VITE_CESIUM_ION_TOKEN</code>
-        </div>
-      )}
-
-      {/* Threshold far from the ground: the 3D comparison against terrain would be meaningless */}
-      {shownMismatch && (
-        <div className="absolute top-3 left-1/2 -translate-x-1/2 z-20 bg-neutral-900/95 border border-red-700 rounded-lg px-4 py-2 text-xs text-red-300 max-w-md text-center">
-          El umbral está a {shownMismatch.thresholdM.toFixed(0)} m, pero el terreno debajo está a ~{shownMismatch.terrainM.toFixed(0)} m
-          (diferencia {Math.abs(shownMismatch.thresholdM - shownMismatch.terrainM).toFixed(0)} m).
-          Revisa Z0 o el CRS de las coordenadas.
-        </div>
-      )}
-
-      {/* Active surface legend */}
-      <MapLegend />
 
       {/* Surface click popup */}
       {popup && (
@@ -563,9 +546,10 @@ export default function MapView({ className }: { className?: string }) {
             <span className="text-xs text-white font-medium">{popup.label}</span>
             <button
               onClick={() => setPopup(null)}
-              className="ml-1 text-neutral-500 hover:text-white text-xs leading-none"
+              className="btn btn-ghost btn-icon"
+              aria-label="Close"
               title="Close"
-            >✕</button>
+            ><X aria-hidden className="size-4" /></button>
           </div>
         </div>
       )}

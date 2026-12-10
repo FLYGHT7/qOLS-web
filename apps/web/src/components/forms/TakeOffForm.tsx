@@ -3,7 +3,7 @@ import NumInput from '@/components/NumInput'
 import type { RunwayInput } from '@ols/geometry'
 import type { AerodromeCode } from '@/types/api'
 import { useSurfaceStore } from '@/store/surfaceStore'
-import { postCalculate } from '@/api/calculate'
+import CalculateButton from '@/components/CalculateButton'
 
 const DEFAULTS: Record<AerodromeCode, {
   initialWidthM: number; maxWidthM: number; slopePct: number
@@ -22,8 +22,7 @@ interface Props {
 }
 
 export default function TakeOffForm({ runway, hasRunway, code }: Props) {
-  const setResults = useSurfaceStore((s) => s.setResults)
-  const setCalculating = useSurfaceStore((s) => s.setCalculating)
+  const runCalculation = useSurfaceStore((s) => s.calculate)
   const d = DEFAULTS[code]
 
   const [z0, setZ0] = useState(runway.threshold.z)
@@ -31,46 +30,30 @@ export default function TakeOffForm({ runway, hasRunway, code }: Props) {
 
   const set = <K extends keyof typeof p>(k: K, v: number) => setP((prev) => ({ ...prev, [k]: v }))
 
-  async function calculate() {
+  function calculate() {
     if (!hasRunway) return
-    setCalculating(true)
-    try {
-      const rwy = {
-        ...runway,
-        threshold: { ...runway.threshold, z: z0 },
-        runwayEndElevation: z0,  // ZE = Z0 per ICAO convention for take-off
-      }
-      const features = await postCalculate('takeOff', { runway: rwy, ...p })
-      setResults('takeOff', features)
-    } catch (err) {
-      console.error('Take-Off calculation failed:', err)
-    } finally {
-      setCalculating(false)
+    const rwy = {
+      ...runway,
+      threshold: { ...runway.threshold, z: z0 },
+      runwayEndElevation: z0,  // ZE = Z0 per ICAO convention for take-off
     }
+    void runCalculation('takeOff', { runway: rwy, ...p })
   }
 
   return (
     <div className="space-y-2">
-      <NumInput label="DER Elevation (m)" value={z0} unit="m" step={0.1} onChange={setZ0} />
-      <hr className="border-neutral-700" />
-      <NumInput label="Width Dep (m)" value={p.initialWidthM} unit="m" onChange={(v) => set('initialWidthM', v)} />
-      <NumInput label="Max Width (m)" value={p.maxWidthM} unit="m" onChange={(v) => set('maxWidthM', v)} />
-      <NumInput label="Divergence (%)" value={p.divergencePct} unit="%" step={0.1} onChange={(v) => set('divergencePct', v)} />
-      <NumInput label="Slope (%)" value={p.slopePct} unit="%" step={0.1} onChange={(v) => set('slopePct', v)} />
-      <NumInput label="Surface Length (m)" value={p.surfaceLengthM} unit="m" onChange={(v) => set('surfaceLengthM', v)} />
-      <hr className="border-neutral-700" />
-      <NumInput label="Start Dist (m)" value={p.startDistanceM} unit="m" onChange={(v) => set('startDistanceM', v)} />
-      <NumInput label="CWY Length (m)" value={p.clearwayLengthM} unit="m" onChange={(v) => set('clearwayLengthM', v)} />
-      <p className="text-[10px] text-neutral-500">Effective start = max(Start Dist, CWY Length)</p>
-      <button
-        onClick={calculate}
-        disabled={!hasRunway}
-        className={`w-full mt-1 text-xs font-medium py-2 rounded-sm transition-colors ${
-          hasRunway ? 'bg-blue-600 hover:bg-blue-500 text-white' : 'bg-neutral-700 text-neutral-500 cursor-not-allowed'
-        }`}
-      >
-        Calculate
-      </button>
+      <NumInput label="DER Elevation" value={z0} unit="m" step={0.1} onChange={setZ0} />
+      <hr className="border-neutral-800" />
+      <NumInput label="Width Dep" value={p.initialWidthM} unit="m" onChange={(v) => set('initialWidthM', v)} />
+      <NumInput label="Max Width" value={p.maxWidthM} unit="m" onChange={(v) => set('maxWidthM', v)} />
+      <NumInput label="Divergence" value={p.divergencePct} unit="%" step={0.1} onChange={(v) => set('divergencePct', v)} />
+      <NumInput label="Slope" value={p.slopePct} unit="%" step={0.1} onChange={(v) => set('slopePct', v)} />
+      <NumInput label="Surface Length" value={p.surfaceLengthM} unit="m" onChange={(v) => set('surfaceLengthM', v)} />
+      <hr className="border-neutral-800" />
+      <NumInput label="Start Dist" value={p.startDistanceM} unit="m" onChange={(v) => set('startDistanceM', v)} />
+      <NumInput label="CWY Length" value={p.clearwayLengthM} unit="m" onChange={(v) => set('clearwayLengthM', v)} />
+      <p className="hint">Effective start = max(Start Dist, CWY Length)</p>
+      <CalculateButton type="takeOff" disabled={!hasRunway} onClick={calculate} />
     </div>
   )
 }

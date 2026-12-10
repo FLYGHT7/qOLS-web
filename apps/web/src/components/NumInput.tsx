@@ -51,15 +51,14 @@ export default function NumInput({ label, value, unit, onChange, step = 1, min, 
         if (e.key === 'ArrowUp') { e.preventDefault(); const v = (parseFloat(text) || 0) + step; setText(String(v)); onChange(v) }
         if (e.key === 'ArrowDown') { e.preventDefault(); const v = (parseFloat(text) || 0) - step; if (min === undefined || v >= min) { setText(String(v)); onChange(v) } }
       }}
-      className={`bg-neutral-800 border border-neutral-600 rounded-sm px-2 py-0.5 text-right text-neutral-100
-                 focus:outline-hidden focus:border-blue-500 disabled:opacity-40 ${stacked ? 'w-full' : 'w-24'}`}
+      className={`field text-right tabular-nums ${stacked ? 'w-full' : 'w-28'}`}
     />
   )
 
   if (stacked) {
     return (
       <label className="flex flex-col gap-0.5 text-xs">
-        <span className="text-neutral-400 text-[10px] truncate">
+        <span className="truncate text-neutral-300">
           {label}{unit ? ` (${unit})` : ''}
         </span>
         {input}
@@ -68,11 +67,11 @@ export default function NumInput({ label, value, unit, onChange, step = 1, min, 
   }
 
   return (
-    <label className="flex items-center justify-between gap-2 text-xs text-neutral-300">
-      <span className="shrink-0 text-neutral-400">{label}</span>
+    <label className="flex items-center justify-between gap-2 text-xs">
+      <span className="text-neutral-300">{label}</span>
       <span className="flex items-center gap-1">
         {input}
-        {unit && <span className="text-neutral-500 w-5">{unit}</span>}
+        {unit && <span className="w-4 text-neutral-400">{unit}</span>}
       </span>
     </label>
   )

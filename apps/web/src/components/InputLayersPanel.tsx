@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { Plus, Trash2 } from 'lucide-react'
 import { useGeometryLayerStore } from '@/store/geometryLayerStore'
 import { useDrawStore } from '@/store/drawStore'
 import { useLayerStore } from '@/store/layerStore'
@@ -49,127 +50,89 @@ export default function InputLayersPanel({ direction }: Props) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedRunwayId, selectedThresholdId, direction])
 
-  function cancelDraw() {
-    useDrawStore.setState({ mode: 'none', pendingStart: null })
-  }
-
-  const drawLabel =
-    mode === 'runway-start' ? 'Click first endpoint on map…' :
-    mode === 'runway-end'   ? 'Click second endpoint on map…' :
-    mode === 'threshold'    ? 'Click threshold position on map…' : null
-
   return (
     <div className="space-y-4">
-      {/* ── Active draw mode banner ──────────────────────────────────── */}
-      {drawLabel && (
-        <div className="flex items-center justify-between bg-yellow-900/40 border border-yellow-600 rounded-sm px-2 py-1.5">
-          <span className="text-xs text-yellow-300">{drawLabel}</span>
-          <button onClick={cancelDraw} className="text-[10px] text-yellow-500 hover:text-yellow-300">Cancel</button>
-        </div>
-      )}
-
-      {/* ── Runway layer ─────────────────────────────────────────────── */}
-      <div className="space-y-1.5">
-        <div className="flex items-center justify-between">
-          <p className="text-[10px] text-neutral-400 uppercase tracking-wide">Runway Layer</p>
-          <button
-            onClick={() => setMode('runway-start')}
-            disabled={mode !== 'none'}
-            className="text-[10px] px-2.5 py-1 bg-neutral-800 hover:bg-neutral-700 border border-neutral-600
-                       hover:border-neutral-500 disabled:opacity-40 text-neutral-300 hover:text-white
-                       rounded-lg transition-colors"
-          >
-            + Draw
-          </button>
-        </div>
-
-        {runways.length === 0 ? (
-          <p className="text-[10px] text-neutral-600 italic">No runways drawn</p>
-        ) : (
-          <div className="flex gap-1">
-            <select
-              value={selectedRunwayId ?? ''}
-              onChange={(e) => selectRunway(e.target.value || null)}
-              className="flex-1 bg-neutral-800 border border-neutral-600 rounded-sm px-2 py-1
-                         text-xs text-neutral-200 focus:outline-hidden focus:border-blue-500"
-            >
-              {runways.map((r) => (
-                <option key={r.id} value={r.id}>{r.name}</option>
-              ))}
-            </select>
-            <button
-              onClick={() => selectedRunwayId && removeRunway(selectedRunwayId)}
-              disabled={!selectedRunwayId}
-              className="px-2 py-1 text-xs bg-neutral-700 hover:bg-red-900 text-neutral-400
-                         hover:text-white rounded-sm transition-colors disabled:opacity-40"
-            >✕</button>
-          </div>
-        )}
-
-        <p className="text-[10px] text-neutral-500">
-          {runways.length === 0
-            ? 'No runways drawn'
-            : `${runways.length} runway${runways.length > 1 ? 's' : ''} drawn`}
-        </p>
-      </div>
-
-      {/* ── Threshold layer ──────────────────────────────────────────── */}
-      <div className="space-y-1.5">
-        <div className="flex items-center justify-between">
-          <p className="text-[10px] text-neutral-400 uppercase tracking-wide">Threshold Layer</p>
-          <button
-            onClick={() => setMode('threshold')}
-            disabled={mode !== 'none'}
-            className="text-[10px] px-2.5 py-1 bg-neutral-800 hover:bg-neutral-700 border border-neutral-600
-                       hover:border-neutral-500 disabled:opacity-40 text-neutral-300 hover:text-white
-                       rounded-lg transition-colors"
-          >
-            + Draw
-          </button>
-        </div>
-
-        {thresholds.length === 0 ? (
-          <p className="text-[10px] text-neutral-600 italic">No thresholds drawn</p>
-        ) : (
-          <div className="flex gap-1">
-            <select
-              value={selectedThresholdId ?? ''}
-              onChange={(e) => selectThreshold(e.target.value || null)}
-              className="flex-1 bg-neutral-800 border border-neutral-600 rounded-sm px-2 py-1
-                         text-xs text-neutral-200 focus:outline-hidden focus:border-blue-500"
-            >
-              {thresholds.map((t) => (
-                <option key={t.id} value={t.id}>{t.name}</option>
-              ))}
-            </select>
-            <button
-              onClick={() => selectedThresholdId && removeThreshold(selectedThresholdId)}
-              disabled={!selectedThresholdId}
-              className="px-2 py-1 text-xs bg-neutral-700 hover:bg-red-900 text-neutral-400
-                         hover:text-white rounded-sm transition-colors disabled:opacity-40"
-            >✕</button>
-          </div>
-        )}
-
-        <p className="text-[10px] text-neutral-500">
-          {thresholds.length === 0
-            ? 'No thresholds drawn'
-            : `${thresholds.length} threshold${thresholds.length > 1 ? 's' : ''} drawn`}
-        </p>
-      </div>
+      <LayerPicker
+        title="Runway"
+        empty="Draw the runway centerline with two clicks on the map."
+        items={runways}
+        selectedId={selectedRunwayId}
+        onSelect={selectRunway}
+        onRemove={removeRunway}
+        onDraw={() => setMode('runway-start')}
+        busy={mode !== 'none'}
+      />
+      <LayerPicker
+        title="Threshold"
+        empty="Place the landing threshold on the map."
+        items={thresholds}
+        selectedId={selectedThresholdId}
+        onSelect={selectThreshold}
+        onRemove={removeThreshold}
+        onDraw={() => setMode('threshold')}
+        busy={mode !== 'none'}
+      />
 
       {/* ── Status: confirmed coords ──────────────────────────────────── */}
-      {runwayInput && (() => {
-        const f = (n: number) => n.toFixed(0)
-        return (
-          <div className="text-[10px] text-neutral-500 font-mono space-y-0.5 pt-1 border-t border-neutral-700">
-            <p className="text-neutral-400 text-[9px] uppercase tracking-wider mb-0.5">Confirmed</p>
-            <p>Start ({f(runwayInput.centerlineStart.x)}, {f(runwayInput.centerlineStart.y)})</p>
-            <p>End &nbsp; ({f(runwayInput.centerlineEnd.x)}, {f(runwayInput.centerlineEnd.y)})</p>
-            <p>THR &nbsp; ({f(runwayInput.threshold.x)}, {f(runwayInput.threshold.y)})</p>
-          </div>
-        )
-      })()}
+      {runwayInput && (
+        <dl className="hint grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 tabular-nums">
+          <dt>Start</dt><dd>{f(runwayInput.centerlineStart.x)}, {f(runwayInput.centerlineStart.y)}</dd>
+          <dt>End</dt><dd>{f(runwayInput.centerlineEnd.x)}, {f(runwayInput.centerlineEnd.y)}</dd>
+          <dt>Threshold</dt><dd>{f(runwayInput.threshold.x)}, {f(runwayInput.threshold.y)}</dd>
+        </dl>
+      )}
+    </div>
+  )
+}
+
+const f = (n: number) => n.toFixed(0)
+
+function LayerPicker({
+  title, empty, items, selectedId, onSelect, onRemove, onDraw, busy,
+}: {
+  title: string
+  empty: string
+  items: { id: string; name: string }[]
+  selectedId: string | null
+  onSelect: (id: string | null) => void
+  onRemove: (id: string) => void
+  onDraw: () => void
+  busy: boolean
+}) {
+  return (
+    <div className="space-y-1.5">
+      <div className="flex items-center justify-between">
+        <p className="text-xs text-neutral-300">{title}</p>
+        <button type="button" className="btn" onClick={onDraw} disabled={busy}>
+          <Plus aria-hidden className="size-3.5" /> Draw
+        </button>
+      </div>
+      {items.length === 0 ? (
+        <p className="hint">{empty}</p>
+      ) : (
+        <div className="flex gap-1">
+          <select
+            aria-label={title}
+            value={selectedId ?? ''}
+            onChange={(e) => onSelect(e.target.value || null)}
+            className="field flex-1"
+          >
+            {items.map((i) => (
+              <option key={i.id} value={i.id}>{i.name}</option>
+            ))}
+          </select>
+          <button
+            type="button"
+            className="btn btn-icon"
+            onClick={() => selectedId && onRemove(selectedId)}
+            disabled={!selectedId}
+            aria-label={`Remove selected ${title.toLowerCase()}`}
+            title="Remove"
+          >
+            <Trash2 aria-hidden className="size-4" />
+          </button>
+        </div>
+      )}
     </div>
   )
 }

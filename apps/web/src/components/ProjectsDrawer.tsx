@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import { FolderOpen, Trash2 } from 'lucide-react'
 import { listProjects, loadProjectCalculations, deleteProject } from '@/api/projects'
 import type { OlsProject, OlsCalculation } from '@/api/projects'
 import { useSurfaceStore } from '@/store/surfaceStore'
@@ -20,7 +21,9 @@ function isSurfaceFeatureArray(val: unknown): val is SurfaceFeature[] {
 }
 
 export default function ProjectsDrawer() {
-  const [open, setOpen] = useState(false)
+  const menuRef = useRef<HTMLDivElement>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [confirmId, setConfirmId] = useState<string | null>(null)
   const [projects, setProjects] = useState<OlsProject[]>([])
   const [loading, setLoading] = useState(false)
   const [loadingId, setLoadingId] = useState<string | null>(null)
@@ -32,10 +35,13 @@ export default function ProjectsDrawer() {
 
   async function fetchProjects() {
     setLoading(true)
+    setError(null)
+    setConfirmId(null)
     try {
       setProjects(await listProjects())
     } catch (err) {
       console.error('Failed to list projects:', err)
+      setError('Could not reach the projects service. Try again.')
     } finally {
       setLoading(false)
     }
@@ -54,78 +60,70 @@ export default function ProjectsDrawer() {
       }
       setProjectId(project.id)
       setProjectName(project.name)
-      setOpen(false)
+      menuRef.current?.hidePopover()
     } catch (err) {
       console.error('Failed to load project:', err)
-      alert(`Load failed: ${err instanceof Error ? err.message : err}`)
+      setError(`Load failed: ${err instanceof Error ? err.message : err}`)
     } finally {
       setLoadingId(null)
     }
   }
 
   async function handleDelete(project: OlsProject) {
-    if (!confirm(`Delete project "${project.name}"?`)) return
+    if (confirmId !== project.id) {
+      setConfirmId(project.id)
+      return
+    }
     try {
       await deleteProject(project.id)
       setProjects((prev) => prev.filter((p) => p.id !== project.id))
     } catch (err) {
       console.error('Delete failed:', err)
+      setError(`Delete failed: ${err instanceof Error ? err.message : err}`)
     }
   }
 
   return (
     <>
-      <div className="px-3 py-2 border-b border-neutral-700 shrink-0">
-        <button
-          onClick={() => { const next = !open; setOpen(next); if (next) fetchProjects() }}
-          className="w-full text-left text-[10px] text-neutral-500 uppercase tracking-wider
-                     hover:text-neutral-300 transition-colors flex items-center justify-between"
-        >
-          <span>Saved Projects</span>
-          <span>{open ? '▲' : '▼'}</span>
-        </button>
-      </div>
+      <button type="button" popoverTarget="projects-menu" className="btn" aria-label="Saved projects" title="Saved projects">
+        <FolderOpen aria-hidden className="size-4" />
+        <span className="hidden md:inline">Projects</span>
+      </button>
 
-      {open && (
-        <div className="border-b border-neutral-700 shrink-0 max-h-48 overflow-y-auto">
-          {loading && (
-            <p className="text-xs text-neutral-500 text-center py-3">Loading…</p>
-          )}
-          {!loading && projects.length === 0 && (
-            <p className="text-xs text-neutral-600 text-center py-3">No saved projects</p>
-          )}
-          {!loading && projects.map((p) => (
-            <div
-              key={p.id}
-              className="flex items-center justify-between px-3 py-2 border-b border-neutral-800 last:border-0"
-            >
-              <div className="min-w-0">
-                <p className="text-xs text-neutral-200 truncate">{p.name}</p>
-                <p className="text-[10px] text-neutral-600">
-                  {p.classification} · Code {p.code} · EPSG:{p.wkid}
-                </p>
-              </div>
-              <div className="flex gap-1 shrink-0 ml-2">
-                <button
-                  onClick={() => handleLoad(p)}
-                  disabled={loadingId === p.id}
-                  className="text-[10px] px-2 py-0.5 bg-blue-700 hover:bg-blue-600 disabled:bg-neutral-700
-                             text-white rounded-sm transition-colors"
-                >
-                  {loadingId === p.id ? '…' : 'Load'}
-                </button>
-                <button
-                  onClick={() => handleDelete(p)}
-                  className="text-[10px] px-2 py-0.5 bg-neutral-700 hover:bg-red-800
-                             text-neutral-300 rounded-sm transition-colors"
-                >
-                  ✕
-                </button>
-              </div>
+      <div
+        id="projects-menu"
+        ref={menuRef}
+        popover="auto"
+        onToggle={(e) => { if (e.newState === 'open') fetchProjects() }}
+        className="fixed inset-auto top-12 right-2 m-0 max-h-[60vh] w-80 max-w-[calc(100vw-1rem)] overflow-y-auto
+                   rounded-lg border border-neutral-700 bg-neutral-900 text-neutral-100 shadow-xl"
+      >
+        {error && <p role="alert" className="px-3 py-2 text-xs text-red-300">{error}</p>}
+        {loading && <p className="hint px-3 py-3">Loading…</p>}
+        {!loading && !error && projects.length === 0 && (
+          <p className="hint px-3 py-3">No saved projects yet. Calculate a surface, name the project and save it.</p>
+        )}
+        {!loading && projects.map((p) => (
+          <div key={p.id} className="flex items-center gap-2 border-b border-neutral-800 px-3 py-2 last:border-0">
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-xs font-medium">{p.name}</p>
+              <p className="hint">{p.classification} · Code {p.code} · EPSG:{p.wkid}</p>
             </div>
-          ))}
-        </div>
-      )}
+            <button type="button" onClick={() => handleLoad(p)} disabled={loadingId === p.id} className="btn">
+              {loadingId === p.id ? 'Loading…' : 'Load'}
+            </button>
+            <button
+              type="button"
+              onClick={() => handleDelete(p)}
+              className={`btn ${confirmId === p.id ? 'border-red-600 text-red-300' : 'btn-icon'}`}
+              aria-label={`Delete ${p.name}`}
+              title="Delete"
+            >
+              {confirmId === p.id ? 'Delete?' : <Trash2 aria-hidden className="size-4" />}
+            </button>
+          </div>
+        ))}
+      </div>
     </>
   )
 }

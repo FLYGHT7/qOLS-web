@@ -25,6 +25,7 @@ interface GeometryLayerState {
   removeThreshold: (id: string) => void
   selectRunway: (id: string | null) => void
   selectThreshold: (id: string | null) => void
+  reset: () => void
 }
 
 let _nextId = 1
@@ -68,4 +69,5 @@ export const useGeometryLayerStore = create<GeometryLayerState>()((set) => ({
 
   selectRunway: (id) => set({ selectedRunwayId: id }),
   selectThreshold: (id) => set({ selectedThresholdId: id }),
+  reset: () => set({ runways: [], thresholds: [], selectedRunwayId: null, selectedThresholdId: null }),
 }))

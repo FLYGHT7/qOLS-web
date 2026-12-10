@@ -9,6 +9,58 @@
   ::file-selector-button {
     border-color: var(--color-gray-200, currentColor);
   }
+
+  /* Native selects, scrollbars and number spinners follow the dark UI. */
+  :root {
+    color-scheme: dark;
+    scrollbar-color: var(--color-neutral-600) transparent;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-blue-400);
+    outline-offset: 1px;
+  }
+
+  ::selection {
+    background: var(--color-blue-600);
+    color: white;
+  }
+
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
+/* One vocabulary for every control. Text sizes stay at 12px or above. */
+@layer components {
+  .btn {
+    @apply inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-md border border-neutral-700
+      bg-neutral-800 px-2.5 text-xs font-medium text-neutral-100 transition-colors
+      hover:bg-neutral-700 disabled:cursor-not-allowed disabled:text-neutral-500 disabled:hover:bg-neutral-800;
+  }
+  .btn-primary {
+    @apply border-transparent bg-blue-600 text-white hover:bg-blue-500
+      disabled:border-neutral-700 disabled:bg-neutral-800 disabled:hover:bg-neutral-800;
+  }
+  .btn-icon {
+    @apply w-8 px-0;
+  }
+  .btn-ghost {
+    @apply border-transparent bg-transparent hover:bg-neutral-700 disabled:hover:bg-transparent;
+  }
+  .btn[aria-pressed='true'] {
+    @apply border-blue-500 bg-blue-600 text-white;
+  }
+  .field {
+    @apply h-8 min-w-0 rounded-md border border-neutral-700 bg-neutral-950 px-2 text-xs text-neutral-100
+      placeholder:text-neutral-400 focus:border-blue-500 disabled:opacity-50;
+  }
+  .panel-title {
+    @apply text-sm font-semibold text-neutral-100;
+  }
+  .hint {
+    @apply text-xs text-neutral-400;
+  }
 }
 
 html,

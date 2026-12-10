@@ -1,3 +1,5 @@
+import { useState } from 'react'
+import { Save } from 'lucide-react'
 import { useProjectStore } from '@/store/projectStore'
 import { useSurfaceStore } from '@/store/surfaceStore'
 import { useLayerStore } from '@/store/layerStore'
@@ -18,14 +20,16 @@ export default function SaveProjectBar({ classification, code, arpElevation }: P
   const runwayInput = useLayerStore((s) => s.runwayInput)
 
   const hasResults = Object.keys(results).length > 0
+  const [error, setError] = useState<string | null>(null)
 
   async function handleSave() {
+    setError(null)
     if (!projectName.trim()) {
-      alert('Enter a project name before saving.')
+      setError('Enter a project name before saving.')
       return
     }
     if (!runwayInput) {
-      alert('Load a runway file before saving.')
+      setError('Add a runway before saving.')
       return
     }
     setSaving(true)
@@ -56,32 +60,42 @@ export default function SaveProjectBar({ classification, code, arpElevation }: P
       )
     } catch (err) {
       console.error('Save failed:', err)
-      alert(`Save failed: ${err instanceof Error ? err.message : err}`)
+      setError(`Save failed: ${err instanceof Error ? err.message : err}`)
     } finally {
       setSaving(false)
     }
   }
 
   return (
-    <div className="px-3 py-2 border-b border-neutral-700 flex gap-2 items-center shrink-0">
+    <div className="flex min-w-0 flex-1 items-center gap-1 sm:max-w-sm">
       <input
         type="text"
         value={projectName}
-        onChange={(e) => setProjectName(e.target.value)}
+        onChange={(e) => { setProjectName(e.target.value); setError(null) }}
         placeholder="Project name…"
-        className="flex-1 min-w-0 bg-neutral-800 border border-neutral-600 rounded-sm px-2 py-1
-                   text-xs text-neutral-200 placeholder-neutral-600
-                   focus:outline-hidden focus:border-blue-500"
+        aria-label="Project name"
+        className="field w-full"
       />
       <button
+        type="button"
         onClick={handleSave}
         disabled={saving || !hasResults}
-        className="shrink-0 bg-emerald-700 hover:bg-emerald-600 disabled:bg-neutral-700
-                   disabled:text-neutral-500 text-white text-xs font-medium px-3 py-1 rounded-sm
-                   transition-colors"
+        title={hasResults ? 'Save project' : 'Calculate at least one surface first'}
+        aria-label="Save project"
+        className="btn"
       >
-        {saving ? 'Saving…' : 'Save'}
+        <Save aria-hidden className="size-4" />
+        <span className="hidden md:inline">{saving ? 'Saving…' : 'Save'}</span>
       </button>
+      {error && (
+        <p
+          role="alert"
+          className="fixed top-14 left-1/2 z-50 w-max max-w-[90vw] -translate-x-1/2 rounded-lg border border-red-700
+                     bg-neutral-900 px-3 py-2 text-xs text-red-300 shadow-lg"
+        >
+          {error}
+        </p>
+      )}
     </div>
   )
 }

@@ -1,3 +1,4 @@
+import { Download } from 'lucide-react'
 import { useSurfaceStore } from '@/store/surfaceStore'
 import { useLayerStore } from '@/store/layerStore'
 import { useProjectStore } from '@/store/projectStore'
@@ -19,14 +20,15 @@ export default function ExportButton() {
 
   return (
     <button
+      type="button"
       onClick={handleExport}
       disabled={!hasResults}
       title={hasResults ? 'Download GeoJSON (QGIS compatible)' : 'Calculate at least one surface first'}
-      className="shrink-0 bg-neutral-700 hover:bg-neutral-600 disabled:bg-neutral-800
-                 disabled:text-neutral-600 text-neutral-200 text-xs font-medium px-3 py-1
-                 rounded-sm transition-colors"
+      aria-label="Export GeoJSON"
+      className="btn"
     >
-      ↓ GeoJSON
+      <Download aria-hidden className="size-4" />
+      <span className="hidden md:inline">Export</span>
     </button>
   )
 }

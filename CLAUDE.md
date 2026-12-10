@@ -100,8 +100,18 @@ Geometry functions must have Vitest unit tests in `packages/geometry/test/`. Bas
 
 ## UI decisions — do not repeat past mistakes
 
+### Layout follows the work order
+`App.tsx`: top bar (new, save, projects, export, panel toggles), **Runway** panel on the left (input mode, direction, classification, code), map with basemap and view controls (`MapControls.tsx`), **Surfaces** panel on the right. Below 1100 px the panels overlay the map one at a time. Closed panels stay mounted (CSS `hidden`): unmounting them would drop typed values and `InputLayersPanel` would lose the runway.
+
 ### Surface form visibility
-The surface tabs (APP, CON, IH, IH+C, OFZ, OH, T/O, TRN) in `SurfacePanel.tsx` **must always be visible**, even before a runway is confirmed. Do NOT add an early-return guard that hides all tabs when `runwayInput` is null. Use `EMPTY_RUNWAY` as fallback and show a small warning banner inside the form area instead.
+All eight surface rows in `SurfacePanel.tsx` **must always be visible** with their full names, even before a runway is confirmed. Do NOT add an early-return guard that hides them when `runwayInput` is null. Use `EMPTY_RUNWAY` as fallback and keep the small warning above the list. The rows are also the legend and layer list (visibility, removal): do not add a second one on the map.
+
+Forms submit through `useSurfaceStore().calculate` and `CalculateButton`, which show the running and failed states. Never only `console.error` a failure.
+
+`SURFACE_LABELS` names the surfaces inside the exported GeoJSON; change UI wording in `SurfacePanel.tsx` instead.
+
+### UI vocabulary
+Use the classes in `index.css` (`btn`, `btn-primary`, `btn-icon`, `btn-ghost`, `field`, `hint`, `panel-title`); toggles set `aria-pressed`. Icons come from `lucide-react`, never emoji or glyphs. Text is 12 px or larger and secondary text is `neutral-400` or lighter. UI copy is English.
 
 ### Elevation defaults — fixed values, not ICAO-dependent
 Default elevation values come from the qOLS plugin `_WIDGET_DEFAULTS` (`qols/ui/dockwidget.py`) and are **the same for all classifications and codes**:
@@ -112,7 +122,7 @@ Default elevation values come from the qOLS plugin `_WIDGET_DEFAULTS` (`qols/ui/
 | ZE / End Elevation | **2546.5 m** |
 | ARPH | **2548.0 m** |
 
-These are stored in `EMPTY_RUNWAY` in `SurfacePanel.tsx` and preserved in `confirmRunway()` in `InputLayersPanel.tsx` via `prev?.threshold.z ?? 2548.0` pattern. Do NOT reset them to 0.
+These are stored in `EMPTY_RUNWAY` in `SurfacePanel.tsx` and preserved in the auto-confirm effect in `InputLayersPanel.tsx` via `prev?.threshold.z ?? 2548.0` pattern. Do NOT reset them to 0.
 
 ### IH and OH height are absolute AMSL, not relative
 - `InnerHorizontalForm` initializes `heightM = 45 + arph` (AMSL, correct for geometry)
@@ -123,7 +133,7 @@ These are stored in `EMPTY_RUNWAY` in `SurfacePanel.tsx` and preserved in `confi
 The QGIS plugin exposes elevation fields (Z0, ZE, ARPH) per-surface tab, not in the global Input Layers panel. Do not move them to `InputLayersPanel`. The forms read these from `runway.threshold.z`, `runway.runwayEndElevation`, `runway.arpElevation` which come from `EMPTY_RUNWAY` defaults.
 
 ### InputLayersPanel scope
-`InputLayersPanel.tsx` contains only: runway layer selector, threshold layer selector, draw buttons, and Confirm Runway button. No elevation inputs, no direction toggle (direction is in `RunwayPanel`), no feature list (that's `LayerList`).
+`InputLayersPanel.tsx` contains only: runway and threshold selectors with their draw buttons (the runway is confirmed automatically), and the confirmed coordinates. No elevation inputs and no direction toggle (direction is in `RunwayPanel`).
 
 ### ICAO values that DO vary by classification and code
 Width, slopes, section lengths, radii — these come from `apps/api/src/rules/icao_annex14.json` via the `rules` prop. Never hardcode them in form files. Source of truth: `qOLS/qols/surfaces/approach.py` and `qOLS/qols/surfaces/icao.py`.
