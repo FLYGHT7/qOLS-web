@@ -11,14 +11,14 @@ function collection(start: number[], end: number[], thr: number[]) {
     ],
   }
 }
-const parse = (s: number[], e: number[], t: number[]) => parseRunwayGeoJSON(collection(s, e, t), 2548, 2546.5).runway
+const parse = (s: number[], e: number[], t: number[]) => parseRunwayGeoJSON(collection(s, e, t)).runway
 
 describe('parseRunwayGeoJSON elevations', () => {
-  it('keeps the defaults when the file has no Z, instead of dropping to sea level', () => {
+  it('leaves elevations unset when the file has no Z: neither sea level nor another airport', () => {
     const r = parse([0, 0], [0, 3000], [0, 0])
-    expect(r.threshold.z).toBe(2548)
-    expect(r.runwayEndElevation).toBe(2546.5)
-    expect(r.arpElevation).toBe(2548)
+    expect(r.threshold.z).toBeNaN()
+    expect(r.runwayEndElevation).toBeNaN()
+    expect(r.arpElevation).toBeNaN()
   })
 
   it('reads start (Z0) and end (ZE) elevations from the centerline', () => {

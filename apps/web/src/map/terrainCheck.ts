@@ -28,3 +28,34 @@ export function elevationMismatch(
   if (!Number.isFinite(thresholdAmsl) || !Number.isFinite(terrainM)) return null
   return Math.abs(thresholdAmsl - terrainM) > ELEVATION_TOLERANCE_M ? { thresholdM: thresholdAmsl, terrainM } : null
 }
+
+/** Points sampled along the centerline, ends included (about every 150 m on a long runway). */
+export const RUNWAY_SAMPLES = 25
+
+/** Terrain heights above the ellipsoid: along the centerline (start → end) and at the threshold. */
+export interface TerrainSamples {
+  line: number[]
+  threshold: number
+}
+
+/**
+ * AMSL elevations measured from the terrain model: Z0 at the start, ZE at the end (on the
+ * threshold's side, at the threshold itself), and as ARP the highest point (ICAO aerodrome
+ * elevation = highest point of the landing area). An approximation, not survey data: the model is
+ * typically within a few metres, up to ~20 m.
+ *
+ * @param side end of the centerline the threshold is on (0 = start, -1 = end)
+ */
+export function terrainElevations(
+  { line, threshold }: TerrainSamples,
+  geoidN: number,
+  side: 0 | -1,
+): { start: number; end: number; arp: number } | null {
+  if (line.length < 2 || ![...line, threshold].every(Number.isFinite)) return null
+  const amsl = (h: number) => Math.round((h - geoidN) * 10) / 10
+  return {
+    start: amsl(side === 0 ? threshold : line[0]),
+    end: amsl(side === -1 ? threshold : line[line.length - 1]),
+    arp: amsl(Math.max(...line, threshold)),
+  }
+}

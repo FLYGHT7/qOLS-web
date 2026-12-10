@@ -50,14 +50,10 @@ function longestPart(coords: number[][][]): number[][] {
 
 /**
  * `threshold.z` of the result is the elevation of the START end (Z0) and `runwayEndElevation` that
- * of the END (ZE). Elevations come from the file when it has Z; otherwise the defaults are kept.
+ * of the END (ZE). Elevations come from the file when it has Z; otherwise they are unset (NaN) and
+ * the user types them, as is the ARP elevation.
  */
-export function parseRunwayGeoJSON(
-  raw: unknown,
-  arpElevation: number,
-  runwayEndElevation: number,
-  startElevation = arpElevation,
-): ParseResult {
+export function parseRunwayGeoJSON(raw: unknown): ParseResult {
   const fc = raw as GeoJSONFeatureCollection
   if (fc.type !== 'FeatureCollection') throw new Error('Expected a GeoJSON FeatureCollection')
 
@@ -85,11 +81,11 @@ export function parseRunwayGeoJSON(
   const centerlineEnd = toPt(last)
   const threshold = toPt(thresholdCoords)
   const side = thresholdSide({
-    centerlineStart, centerlineEnd, threshold, runwayEndElevation, arpElevation, direction: 0,
+    centerlineStart, centerlineEnd, threshold, runwayEndElevation: NaN, arpElevation: NaN, direction: 0,
   })
   const thresholdZ = thresholdCoords[2]
-  const z0 = (side === 0 ? thresholdZ : undefined) ?? first[2] ?? startElevation
-  const ze = (side === -1 ? thresholdZ : undefined) ?? last[2] ?? runwayEndElevation
+  const z0 = (side === 0 ? thresholdZ : undefined) ?? first[2] ?? NaN
+  const ze = (side === -1 ? thresholdZ : undefined) ?? last[2] ?? NaN
 
   return {
     runway: {
@@ -97,7 +93,7 @@ export function parseRunwayGeoJSON(
       centerlineEnd,
       threshold: { ...threshold, z: z0 },
       runwayEndElevation: ze,
-      arpElevation,
+      arpElevation: NaN,
     },
     detectedWkid: extractWkid(fc.crs),
   }

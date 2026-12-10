@@ -5,6 +5,7 @@ import { useGeometryLayerStore } from '@/store/geometryLayerStore'
 import { useDrawStore } from '@/store/drawStore'
 import { useLayerStore } from '@/store/layerStore'
 import { wgs84ToUTM } from '@/map/projection'
+import RunwayCoordinates from './RunwayCoordinates'
 
 interface Props {
   direction: 0 | -1
@@ -42,22 +43,29 @@ export default function InputLayersPanel({ direction, onDetectDirection }: Props
 
     setSR(start.wkid)
     const prev = useLayerStore.getState().runwayInput
+    const same = (a?: { x: number; y: number }, b?: { x: number; y: number }) => a?.x === b?.x && a?.y === b?.y
+    const sameRunway = same(prev?.centerlineStart, start) && same(prev?.centerlineEnd, end)
+    const sameThreshold = same(prev?.threshold, thr)
     const input: RunwayInput = {
       centerlineStart:    { x: start.x, y: start.y, z: 0 },
       centerlineEnd:      { x: end.x,   y: end.y,   z: 0 },
-      threshold:          { x: thr.x,   y: thr.y,   z: prev?.threshold.z ?? 2548.0 },
-      runwayEndElevation: prev?.runwayEndElevation ?? 2546.5,
-      arpElevation:       prev?.arpElevation       ?? 2548.0,
+      threshold:          { x: thr.x,   y: thr.y,   z: sameRunway ? prev!.threshold.z : NaN },
+      runwayEndElevation: sameRunway ? prev!.runwayEndElevation : NaN,
+      arpElevation:       sameRunway ? prev!.arpElevation : NaN,
       direction,
     }
-    // A new pair of points sets the landing direction from the threshold; otherwise keep the toggle.
-    const same = (a?: { x: number; y: number }, b?: { x: number; y: number }) => a?.x === b?.x && a?.y === b?.y
-    const isNew = !same(prev?.centerlineStart, input.centerlineStart)
-      || !same(prev?.centerlineEnd, input.centerlineEnd)
-      || !same(prev?.threshold, input.threshold)
-    if (isNew) {
+    // New points set the landing direction from the threshold; otherwise keep the toggle.
+    if (!sameRunway || !sameThreshold) {
       input.direction = thresholdSide(input)
       onDetectDirection(input.direction)
+    }
+    // Elevations left unset (NaN) are measured at the new points. A moved threshold changes the
+    // elevation of the side it was on and of the side it is on now.
+    if (sameRunway && !sameThreshold) {
+      for (const side of [thresholdSide(prev!), thresholdSide(input)]) {
+        if (side === 0) input.threshold.z = NaN
+        else input.runwayEndElevation = NaN
+      }
     }
     setRunwayInput(input)
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -88,17 +96,11 @@ export default function InputLayersPanel({ direction, onDetectDirection }: Props
 
       {/* ── Status: confirmed coords ──────────────────────────────────── */}
       {runwayInput && (
-        <dl className="hint grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 tabular-nums">
-          <dt>Start</dt><dd>{f(runwayInput.centerlineStart.x)}, {f(runwayInput.centerlineStart.y)}</dd>
-          <dt>End</dt><dd>{f(runwayInput.centerlineEnd.x)}, {f(runwayInput.centerlineEnd.y)}</dd>
-          <dt>Threshold</dt><dd>{f(runwayInput.threshold.x)}, {f(runwayInput.threshold.y)}</dd>
-        </dl>
+        <RunwayCoordinates runway={runwayInput} />
       )}
     </div>
   )
 }
-
-const f = (n: number) => n.toFixed(0)
 
 function LayerPicker({
   title, empty, items, selectedId, onSelect, onRemove, onDraw, busy,

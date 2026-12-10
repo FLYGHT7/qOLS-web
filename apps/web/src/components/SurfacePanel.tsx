@@ -18,9 +18,9 @@ import OuterHorizontalForm from './forms/OuterHorizontalForm'
 const EMPTY_RUNWAY: RunwayInput = {
   centerlineStart:    { x: 0, y: 0, z: 0 },
   centerlineEnd:      { x: 0, y: 1000, z: 0 },
-  threshold:          { x: 0, y: 0, z: 2548.0 },
-  runwayEndElevation: 2546.5,
-  arpElevation:       2548.0,
+  threshold:          { x: 0, y: 0, z: NaN },
+  runwayEndElevation: NaN,
+  arpElevation:       NaN,
   direction:          0,
 }
 
@@ -49,8 +49,8 @@ export default function SurfacePanel({ rules, cls, code }: Props) {
   const [expanded, setExpanded] = useState(true)
 
   const runway: RunwayInput = runwayInput ?? EMPTY_RUNWAY
-  // Key forces form remount (state reset) when classification, code or the loaded elevations change.
-  const formKey = [cls, code, runway.threshold.z, runway.runwayEndElevation, runway.arpElevation].join('-')
+  // Key forces form remount (state reset) when classification or code changes.
+  const formKey = `${cls}-${code}`
   const hasRunway = !!runwayInput
   const hasResults = SURFACE_TYPES.some((t) => results[t]?.length)
 

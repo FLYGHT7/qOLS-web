@@ -75,7 +75,7 @@ export default function App() {
         {panelToggle('left', 'Runway', PanelLeft)}
         <h1 className="mx-2 hidden text-sm font-semibold whitespace-nowrap sm:block">OLS Calculator</h1>
         <NewProjectButton onReset={() => { setSession((n) => n + 1); setDirection(0) }} />
-        <SaveProjectBar classification={cls} code={code} arpElevation={runwayInput?.arpElevation ?? 0} />
+        <SaveProjectBar classification={cls} code={code} arpElevation={Number.isFinite(runwayInput?.arpElevation) ? runwayInput!.arpElevation : 0} />
         <div className="ml-auto flex items-center gap-1">
           <ProjectsDrawer />
           <ExportButton />

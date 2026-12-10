@@ -3,6 +3,7 @@ import { useLayerStore } from '@/store/layerStore'
 import { parseRunwayGeoJSON } from '@/lib/parseRunwayGeoJSON'
 import { crsDef, implausibleReason, isSupportedWkid, SUPPORTED_CRS_HINT } from '@/map/projection'
 import InputLayersPanel from './InputLayersPanel'
+import RunwayCoordinates from './RunwayCoordinates'
 import { thresholdSide, type RunwayInput } from '@ols/geometry'
 import type { RunwayClassification, AerodromeCode } from '@/types/api'
 
@@ -43,7 +44,7 @@ export default function RunwayPanel({ direction, onDirectionChange, onDetectDire
     reader.onload = (e) => {
       try {
         const raw = JSON.parse(e.target?.result as string)
-        const { runway, detectedWkid } = parseRunwayGeoJSON(raw, 2548.0, 2546.5)
+        const { runway, detectedWkid } = parseRunwayGeoJSON(raw)
         // Without a crs member the file is read in the CRS typed in the WKID field.
         const fileWkid = detectedWkid ?? wkid
         for (const p of [runway.centerlineStart, runway.centerlineEnd, runway.threshold]) {
@@ -67,8 +68,6 @@ export default function RunwayPanel({ direction, onDirectionChange, onDetectDire
     const file = e.dataTransfer.files[0]
     if (file) handleFile(file)
   }
-
-  const fmt = (n: number) => n.toFixed(1)
 
   return (
     <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-3">
@@ -133,12 +132,10 @@ export default function RunwayPanel({ direction, onDirectionChange, onDetectDire
           {error && <p role="alert" className="text-xs text-red-300">{error}</p>}
 
           {runwayInput && (
-            <dl className="hint grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 tabular-nums">
-              <dt>Start</dt><dd>{fmt(runwayInput.centerlineStart.x)}, {fmt(runwayInput.centerlineStart.y)}</dd>
-              <dt>End</dt><dd>{fmt(runwayInput.centerlineEnd.x)}, {fmt(runwayInput.centerlineEnd.y)}</dd>
-              <dt>Threshold</dt><dd>{fmt(runwayInput.threshold.x)}, {fmt(runwayInput.threshold.y)}</dd>
-              <dt>CRS</dt><dd>EPSG:{wkid}</dd>
-            </dl>
+            <div className="space-y-0.5">
+              <RunwayCoordinates runway={runwayInput} decimals={1} />
+              <p className="hint">CRS EPSG:{wkid}</p>
+            </div>
           )}
         </div>
       )}

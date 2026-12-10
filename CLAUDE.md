@@ -125,24 +125,18 @@ Forms submit through `useSurfaceStore().calculate` and `CalculateButton`, which 
 ### UI vocabulary
 Use the classes in `index.css` (`btn`, `btn-primary`, `btn-icon`, `btn-ghost`, `field`, `hint`, `panel-title`); toggles set `aria-pressed`. Icons come from `lucide-react`, never emoji or glyphs. Text is 12 px or larger and secondary text is `neutral-400` or lighter. UI copy is English.
 
-### Elevation defaults — fixed values, not ICAO-dependent
-Default elevation values come from the qOLS plugin `_WIDGET_DEFAULTS` (`qols/ui/dockwidget.py`) and are **the same for all classifications and codes**:
+### Elevations are measured at the drawn points, never defaulted
+There are no fixed defaults (client feedback A6; the old 2548 m values were one airport's and made surfaces float elsewhere). Z0, ZE and ARPH start `NaN` and are filled from the map terrain at the runway ends and the threshold (`terrainElevations` in `terrainCheck.ts`: terrain − EGM96 N; ARP = highest point), only once the geoid for that spot is known. Typed values and GeoJSON Z are never overwritten; moving a point re-measures it. The forms say when values are measured (approximate) and offer **Use terrain** when they differ. They live in `layerStore.runwayInput`, shared by all forms through `ElevationFields`; never copy them into local form state. Calculate stays disabled while one is missing.
 
-| Field | Default |
-|---|---|
-| Z0 / Start Elevation | **2548.0 m** |
-| ZE / End Elevation | **2546.5 m** |
-| ARPH | **2548.0 m** |
-
-These are stored in `EMPTY_RUNWAY` in `SurfacePanel.tsx` and preserved in the auto-confirm effect in `InputLayersPanel.tsx` via `prev?.threshold.z ?? 2548.0` pattern. Do NOT reset them to 0.
+**Testing:** check calculation and map changes at Toncontín (MHTG, ~1000 m) first, then at airports near sea level and at high altitude.
 
 ### IH and OH height are absolute AMSL, not relative
-- `InnerHorizontalForm` initializes `heightM = 45 + arph` (AMSL, correct for geometry)
-- `OuterHorizontalForm` initializes `heightM = 150 + arph` (AMSL, correct for geometry)
+- `InnerHorizontalForm` defaults `heightM` to `45 + arph` (AMSL, correct for geometry)
+- `OuterHorizontalForm` defaults `heightM` to `150 + arph` (AMSL, correct for geometry)
 - The qOLS plugin shows 45/150 as raw ICAO values; our app auto-adds ARPH which is **more correct** — do not revert to raw values.
 
 ### Z0/ZE/ARPH inputs belong in surface forms, not in InputLayersPanel
-The QGIS plugin exposes elevation fields (Z0, ZE, ARPH) per-surface tab, not in the global Input Layers panel. Do not move them to `InputLayersPanel`. The forms read these from `runway.threshold.z`, `runway.runwayEndElevation`, `runway.arpElevation` which come from `EMPTY_RUNWAY` defaults.
+The QGIS plugin exposes elevation fields (Z0, ZE, ARPH) per surface tab, not in the global Input Layers panel. Do not move them to `InputLayersPanel`.
 
 ### InputLayersPanel scope
 `InputLayersPanel.tsx` contains only: runway and threshold selectors with their draw buttons (the runway is confirmed automatically), and the confirmed coordinates. No elevation inputs and no direction toggle (direction is in `RunwayPanel`).

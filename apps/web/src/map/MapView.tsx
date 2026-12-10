@@ -15,7 +15,7 @@ import MapControls from '@/components/MapControls'
 import { attachPerfHud } from './perfHud'
 import { projectedToWGS84 } from './projection'
 import { thresholdSide } from '@ols/geometry'
-import { elevationMismatch, type ElevationMismatch } from './terrainCheck'
+import { elevationMismatch, RUNWAY_SAMPLES, type ElevationMismatch } from './terrainCheck'
 
 /** Basemap imagery layers per viewer: each provider is created once, then only shown/hidden. */
 const basemapLayers = new WeakMap<Cesium.Viewer, Map<BasemapId, Cesium.ImageryLayer>>()
@@ -64,7 +64,10 @@ export default function MapView({ className }: { className?: string }) {
   const visibility = useSurfaceStore((s) => s.visibility)
   const wkid = useLayerStore((s) => s.spatialReferenceWkid)
   const geoidN = useLayerStore((s) => s.geoidN)
-  const arpElevation = useLayerStore((s) => s.runwayInput?.arpElevation ?? 0)
+  const arpElevation = useLayerStore((s) => {
+    const arp = s.runwayInput?.arpElevation
+    return Number.isFinite(arp) ? arp! : 0
+  })
   const threshold = useLayerStore((s) => s.runwayInput?.threshold)
   const thrZ = useLayerStore((s) => {
     const r = s.runwayInput
@@ -252,6 +255,43 @@ export default function MapView({ className }: { className?: string }) {
       if (sphere) viewer.camera.flyToBoundingSphere(sphere, { duration: 0.8 })
     }
   }, [results, visibility, wkid, geoidN, exaggeration, relativeHeight])
+
+  // ── Terrain heights along the runway, and at the threshold: the elevations ──
+  const x0 = useLayerStore((s) => s.runwayInput?.centerlineStart.x)
+  const y0 = useLayerStore((s) => s.runwayInput?.centerlineStart.y)
+  const x1 = useLayerStore((s) => s.runwayInput?.centerlineEnd.x)
+  const y1 = useLayerStore((s) => s.runwayInput?.centerlineEnd.y)
+  const tx = threshold?.x
+  const ty = threshold?.y
+  const setTerrainSamples = useLayerStore((s) => s.setTerrainSamples)
+  useEffect(() => {
+    const viewer = viewerRef.current
+    const terrain = viewer && sceneParts.get(viewer)?.terrain
+    if (!terrain || x0 === undefined || y0 === undefined || x1 === undefined || y1 === undefined || tx === undefined || ty === undefined) return
+    let cancelled = false
+    const sample = () => {
+      let points: Cesium.Cartographic[]
+      const at = (x: number, y: number) => Cesium.Cartographic.fromDegrees(...projectedToWGS84(x, y, wkid))
+      try {
+        points = Array.from({ length: RUNWAY_SAMPLES }, (_, i) => {
+          const t = i / (RUNWAY_SAMPLES - 1)
+          return at(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t)
+        })
+        points.push(at(tx, ty))
+      } catch {
+        return
+      }
+      Cesium.sampleTerrainMostDetailed(terrain.provider, points)
+        .then((sampled) => {
+          const heights = sampled.map((c) => c.height)
+          if (!cancelled) setTerrainSamples({ threshold: heights.pop()!, line: heights })
+        })
+        .catch((err: unknown) => console.warn('Terrain sampling failed', err))
+    }
+    if (terrain.ready) sample()
+    const off = terrain.ready ? undefined : terrain.readyEvent.addEventListener(sample)
+    return () => { cancelled = true; off?.() }
+  }, [x0, y0, x1, y1, tx, ty, wkid, setTerrainSamples])
 
   // ── Threshold elevation vs terrain ─────────────────────────────────────
   const thrX = threshold?.x

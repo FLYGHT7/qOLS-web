@@ -29,7 +29,7 @@ export function useGeoidSync(): void {
       .catch((err: unknown) => {
         if (ctrl.signal.aborted) return
         console.warn('Geoid undulation unavailable; surfaces use N = 0 (heights may be off by tens of metres):', err)
-        setGeoidN(0)
+        useLayerStore.setState({ geoidN: 0 }) // not ready: no elevations are measured from it
       })
     return () => ctrl.abort()
   }, [x, y, wkid, setGeoidN])

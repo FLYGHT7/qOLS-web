@@ -9,15 +9,19 @@ interface Props {
   min?: number
   disabled?: boolean
   stacked?: boolean
+  /** The field may be left empty: `value` NaN shows blank, and erasing it reports NaN. */
+  clearable?: boolean
 }
 
-export default function NumInput({ label, value, unit, onChange, step = 1, min, disabled, stacked }: Props) {
-  const [text, setText] = useState(String(value))
+const show = (v: number) => (Number.isNaN(v) ? '' : String(v))
+
+export default function NumInput({ label, value, unit, onChange, step = 1, min, disabled, stacked, clearable }: Props) {
+  const [text, setText] = useState(show(value))
   const focused = useRef(false)
 
   // Sync from parent only when not actively editing
   useEffect(() => {
-    if (!focused.current) setText(String(value))
+    if (!focused.current) setText(show(value))
   }, [value])
 
   function handleChange(e: React.ChangeEvent<HTMLInputElement>) {
@@ -25,13 +29,14 @@ export default function NumInput({ label, value, unit, onChange, step = 1, min, 
     setText(raw)
     const parsed = parseFloat(raw)
     if (!isNaN(parsed)) onChange(parsed)
+    else if (clearable && raw.trim() === '') onChange(NaN)
   }
 
   function handleBlur() {
     focused.current = false
     const parsed = parseFloat(text)
     if (isNaN(parsed)) {
-      setText(String(value))
+      setText(show(value))
     } else {
       setText(String(parsed))
       onChange(parsed)

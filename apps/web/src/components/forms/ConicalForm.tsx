@@ -4,6 +4,8 @@ import { conicalAboveInnerHorizontal, type RunwayInput } from '@ols/geometry'
 import type { IcaoRuleSet, RunwayClassification, AerodromeCode } from '@/types/api'
 import { useSurfaceStore } from '@/store/surfaceStore'
 import CalculateButton from '@/components/CalculateButton'
+import ElevationFields from '@/components/ElevationFields'
+import { missingElevations } from '@/lib/elevations'
 
 interface Props {
   runway: RunwayInput
@@ -15,7 +17,7 @@ interface Props {
 
 export default function ConicalForm({ runway, hasRunway, rules, cls, code }: Props) {
   const runCalculation = useSurfaceStore((s) => s.calculate)
-  const [arph, setArph] = useState(runway.arpElevation)
+  const arph = runway.arpElevation
   const [heightM, setHeightM] = useState(rules.conical.height_m[cls][code])
   const [typedRadius, setRadiusM] = useState<number | null>(null)
   const derived = conicalAboveInnerHorizontal({
@@ -33,13 +35,14 @@ export default function ConicalForm({ runway, hasRunway, rules, cls, code }: Pro
 
   return (
     <div className="space-y-2">
-      <NumInput label="ARPH" value={arph} unit="m" step={0.1} onChange={setArph} />
+      <ElevationFields runway={runway} hasRunway={hasRunway} show={['arp']} />
       <NumInput label="Radius" value={radiusM} unit="m" onChange={setRadiusM} />
       <NumInput label="Height" value={heightM} unit="m" onChange={setHeightM} />
       <p className="hint">
-        Slope {rules.conical.slope_pct}%. Height above the inner horizontal; outer edge at {derived.topElevationM.toFixed(1)} m AMSL.
+        Slope {rules.conical.slope_pct}%. Height above the inner horizontal
+        {Number.isFinite(arph) && `; outer edge at ${derived.topElevationM.toFixed(1)} m AMSL`}.
       </p>
-      <CalculateButton type="conical" disabled={!hasRunway} onClick={calculate} />
+      <CalculateButton type="conical" missing={missingElevations(runway, ['arp'])} disabled={!hasRunway} onClick={calculate} />
     </div>
   )
 }
