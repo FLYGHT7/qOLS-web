@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { thresholdSide, type RunwayInput } from '@ols/geometry'
 import { Plus, Trash2 } from 'lucide-react'
 import { useGeometryLayerStore } from '@/store/geometryLayerStore'
@@ -30,12 +30,17 @@ export default function InputLayersPanel({ direction, onDetectDirection }: Props
   const selectedRunway    = runways.find((r) => r.id === selectedRunwayId)
   const selectedThreshold = thresholds.find((t) => t.id === selectedThresholdId)
 
+  const hadPair = useRef(false)
+
   // Auto-confirm whenever the selected runway, threshold, or direction changes.
   useEffect(() => {
     if (!selectedRunway || !selectedThreshold) {
-      clearRunway()
+      // Only a drawn pair that was just removed; a runway from coordinates or a file stays.
+      if (hadPair.current) clearRunway()
+      hadPair.current = false
       return
     }
+    hadPair.current = true
 
     const start = wgs84ToUTM(selectedRunway.start.lng,           selectedRunway.start.lat)
     const end   = wgs84ToUTM(selectedRunway.end.lng,             selectedRunway.end.lat, start.wkid)

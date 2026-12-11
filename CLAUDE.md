@@ -87,6 +87,11 @@ The surface functions are literal ports of the qOLS scripts; `runway.ts` adapts 
 
 `test/parity.test.ts` compares against polygons produced by the real qOLS scripts (`test/oracle/qols_oracle.py`, no QGIS needed).
 
+## Results and terrain comparison
+
+- A surface type can hold several results (`lib/layers.ts`): ids `approach`, `approach#2`… `Calculate` updates the latest, **Add as new result** keeps both. Anything iterating results uses `typeOf(id)`. Saved projects keep one row per type with every result packed in it (no migration).
+- `map/penetration.ts` paints red on the ground where the map terrain is more than 5 m above a surface, and reports the maximum per result. The sampling grid is `packages/geometry/src/terrainGrid.ts`; the conical is compared on its real slope (it is drawn as a flat disc, like qOLS) and needs `innerRadiusM` / `slopePct` in its params. It runs only once the geoid of the runway is known.
+
 ## CRS constraint
 
 All geometry math runs in projected coordinates (metres). Never pass WGS84 lon/lat into geometry functions. Like qOLS (which calculates in the QGIS project CRS), the app calculates in the CRS of the input: supported CRSs are UTM WGS 84 (EPSG:326xx/327xx) and Colombian MAGNA-SIRGAS (EPSG:3114–3118, 9377), registered in `apps/web/src/map/projection.ts` with their EPSG areas of use. To add one, add its proj4 string and area there (check with `projinfo EPSG:xxxx`).
@@ -139,6 +144,8 @@ There are no fixed defaults (client feedback A6; the old 2548 m values were one 
 The QGIS plugin exposes elevation fields (Z0, ZE, ARPH) per surface tab, not in the global Input Layers panel. Do not move them to `InputLayersPanel`.
 
 ### InputLayersPanel scope
+The Runway panel has three input tabs: **Coords** (default: THR 1 and THR 2 in degrees-minutes-seconds, `CoordinateInput.tsx` + `lib/dms.ts`; THR 1 = start), Draw and GeoJSON. All three stay valid when switching tabs.
+
 `InputLayersPanel.tsx` contains only: runway and threshold selectors with their draw buttons (the runway is confirmed automatically), and the confirmed coordinates. No elevation inputs and no direction toggle (direction is in `RunwayPanel`).
 
 ### ICAO values that DO vary by classification and code

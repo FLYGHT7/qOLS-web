@@ -4,7 +4,7 @@ import { useProjectStore } from '@/store/projectStore'
 import { useSurfaceStore } from '@/store/surfaceStore'
 import { useLayerStore } from '@/store/layerStore'
 import { createProject, saveCalculation } from '@/api/projects'
-import type { SurfaceType } from '@/types/surfaces'
+import { packLayers } from '@/lib/layers'
 import type { RunwayClassification, AerodromeCode } from '@/types/api'
 
 interface Props {
@@ -16,6 +16,7 @@ interface Props {
 export default function SaveProjectBar({ classification, code, arpElevation }: Props) {
   const { projectId, projectName, saving, setProjectId, setProjectName, setSaving } = useProjectStore()
   const results = useSurfaceStore((s) => s.results)
+  const meta = useSurfaceStore((s) => s.meta)
   const wkid = useLayerStore((s) => s.spatialReferenceWkid)
   const runwayInput = useLayerStore((s) => s.runwayInput)
 
@@ -49,14 +50,9 @@ export default function SaveProjectBar({ classification, code, arpElevation }: P
         setProjectId(pid)
       }
 
-      // Save each calculated surface
-      const saves = Object.entries(results) as [SurfaceType, typeof results[SurfaceType]][]
+      // One row per surface type, holding all of its results
       await Promise.all(
-        saves.map(([surfaceType, features]) =>
-          features && features.length > 0
-            ? saveCalculation(pid!, surfaceType, {}, features)
-            : Promise.resolve(),
-        ),
+        packLayers(results, meta).map((r) => saveCalculation(pid!, r.surfaceType, r.params, r.features)),
       )
     } catch (err) {
       console.error('Save failed:', err)

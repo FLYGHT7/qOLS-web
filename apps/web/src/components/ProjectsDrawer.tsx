@@ -7,6 +7,8 @@ import { useLayerStore } from '@/store/layerStore'
 import { useProjectStore } from '@/store/projectStore'
 import type { SurfaceType } from '@/types/surfaces'
 import type { SurfaceFeature } from '@ols/geometry'
+import { restoreLayers } from '@/lib/layers'
+import { restoreRunway } from '@/lib/restoreRunway'
 
 const VALID_SURFACE_TYPES = new Set<string>([
   'approach', 'conical', 'innerHorizontal', 'innerHorizontalConical',
@@ -53,10 +55,14 @@ export default function ProjectsDrawer() {
       const calcs: OlsCalculation[] = await loadProjectCalculations(project.id)
       clearResults()
       setSpatialReferenceWkid(project.wkid)
+      const runway = restoreRunway(project.runway_geojson)
+      if (runway) useLayerStore.getState().setRunwayInput(runway)
       for (const calc of calcs) {
         if (!VALID_SURFACE_TYPES.has(calc.surface_type)) continue
         if (!isSurfaceFeatureArray(calc.features)) continue
-        setResults(calc.surface_type as SurfaceType, calc.features)
+        for (const l of restoreLayers(calc.surface_type as SurfaceType, calc.params, calc.features)) {
+          setResults(l.id, l.features, l.note, l.params)
+        }
       }
       setProjectId(project.id)
       setProjectName(project.name)

@@ -43,6 +43,7 @@ export default function InnerHConicalForm({ runway, hasRunway, rules, cls, code 
       ihHeightM,
       conicRadiusM,
       conicHeightM: conicTopM,
+      slopePct: rules.conical.slope_pct, // for the terrain comparison
     })
   }
 

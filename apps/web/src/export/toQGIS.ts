@@ -1,6 +1,6 @@
 import type { SurfaceFeature } from '@ols/geometry'
-import type { SurfaceType } from '@/types/surfaces'
 import { SURFACE_LABELS } from '@/types/surfaces'
+import { numberOf, typeOf, type LayerId, type Results } from '@/lib/layers'
 
 interface QGISFeature {
   type: 'Feature'
@@ -11,6 +11,8 @@ interface QGISFeature {
   properties: {
     surface_type: string
     label: string
+    /** Which of the surface's results (1, 2…). */
+    result: number
   }
 }
 
@@ -29,13 +31,14 @@ interface QGISFeatureCollection {
  * Coordinates stay in UTM (metres) — QGIS reads the `crs` field and projects correctly.
  */
 export function buildQGISGeoJSON(
-  results: Partial<Record<SurfaceType, SurfaceFeature[]>>,
+  results: Results,
   wkid: number,
   projectName = 'OLS Surfaces',
 ): QGISFeatureCollection {
   const features: QGISFeature[] = []
 
-  for (const [surfaceType, surfaceFeatures] of Object.entries(results) as [SurfaceType, SurfaceFeature[]][]) {
+  for (const [id, surfaceFeatures] of Object.entries(results) as [LayerId, SurfaceFeature[]][]) {
+    const surfaceType = typeOf(id)
     if (!surfaceFeatures || surfaceFeatures.length === 0) continue
 
     for (const sf of surfaceFeatures) {
@@ -54,6 +57,7 @@ export function buildQGISGeoJSON(
         properties: {
           surface_type: SURFACE_LABELS[surfaceType] ?? surfaceType,
           label: sf.label,
+          result: numberOf(id),
         },
       })
     }

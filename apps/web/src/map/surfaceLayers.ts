@@ -4,6 +4,7 @@ import type { SurfaceType } from '@/types/surfaces'
 import { projectedToWGS84 } from './projection'
 import { layerStyles } from './layerStyles'
 import { diffLayers, type BuiltLayer } from './layerDiff'
+import { layersOf, typeOf, type LayerId, type Results } from '@/lib/layers'
 
 /** Pick id attached to every surface geometry instance (scene.pick(...).id). */
 export interface SurfacePick {
@@ -36,12 +37,12 @@ interface Layer extends BuiltLayer<SurfaceFeature[]> {
 
 /**
  * OLS surfaces as GPU primitives: one batched fill primitive and one outline primitive per
- * surface type. Visibility is `primitive.show` (no rebuild); only recalculated layers are rebuilt.
+ * calculated result. Visibility is `primitive.show` (no rebuild); only recalculated layers are rebuilt.
  */
 export class SurfaceLayers {
   private readonly viewer: Cesium.Viewer
   private readonly root: Cesium.PrimitiveCollection
-  private readonly layers = new Map<SurfaceType, Layer>()
+  private readonly layers = new Map<LayerId, Layer>()
 
   constructor(viewer: Cesium.Viewer) {
     this.viewer = viewer
@@ -53,14 +54,15 @@ export class SurfaceLayers {
    * (re)built, so the caller can fly the camera to new results only.
    */
   sync(
-    results: Partial<Record<SurfaceType, SurfaceFeature[]>>,
-    visibility: Partial<Record<SurfaceType, boolean>>,
+    results: Results,
+    visibility: Partial<Record<LayerId, boolean>>,
     wkid: number,
     height: HeightTransform,
     order: readonly SurfaceType[],
-  ): SurfaceType[] {
+  ): LayerId[] {
+    const ids = order.flatMap((type) => layersOf(results, type))
     const key = `${wkid}|${height.geoidN}|${height.exaggeration}|${height.relativeHeight}`
-    const { remove, create } = diffLayers(this.layers, results, key, order)
+    const { remove, create } = diffLayers(this.layers, results, key, ids)
     if (create.length) {
       // Geometry is built during the next render: measure sync() → first frame that shows it.
       const t0 = performance.now()
@@ -69,22 +71,22 @@ export class SurfaceLayers {
         performance.measure('draw', { start: t0, end: performance.now() })
       })
     }
-    for (const type of remove) this.remove(type)
-    for (const type of create) {
-      this.layers.set(type, this.build(type, results[type]!, key, wkid, height))
+    for (const id of remove) this.remove(id)
+    for (const id of create) {
+      this.layers.set(id, this.build(typeOf(id), results[id]!, key, wkid, height))
     }
     // Keep render order (first = bottom) after rebuilding some layers.
     if (create.length) {
-      for (const type of order) {
-        const layer = this.layers.get(type)
+      for (const id of ids) {
+        const layer = this.layers.get(id)
         if (layer) {
           this.root.raiseToTop(layer.fill)
           this.root.raiseToTop(layer.outline)
         }
       }
     }
-    for (const [type, layer] of this.layers) {
-      const show = visibility[type] ?? true
+    for (const [id, layer] of this.layers) {
+      const show = visibility[id] ?? true
       layer.fill.show = show
       layer.outline.show = show
     }
@@ -93,13 +95,13 @@ export class SurfaceLayers {
   }
 
   /** Bounding sphere of the given layers, to fly the camera to freshly calculated surfaces. */
-  boundingSphere(types: readonly SurfaceType[]): Cesium.BoundingSphere | undefined {
-    const points = types.flatMap((t) => this.layers.get(t)?.positions ?? [])
+  boundingSphere(ids: readonly LayerId[]): Cesium.BoundingSphere | undefined {
+    const points = ids.flatMap((id) => this.layers.get(id)?.positions ?? [])
     return points.length ? Cesium.BoundingSphere.fromPoints(points) : undefined
   }
 
   destroy(): void {
-    for (const type of [...this.layers.keys()]) this.remove(type)
+    for (const id of [...this.layers.keys()]) this.remove(id)
     this.viewer.scene.primitives.remove(this.root)
   }
 
@@ -176,11 +178,11 @@ export class SurfaceLayers {
     return { features, key, fill, outline, positions }
   }
 
-  private remove(type: SurfaceType): void {
-    const layer = this.layers.get(type)
+  private remove(id: LayerId): void {
+    const layer = this.layers.get(id)
     if (!layer) return
     this.root.remove(layer.fill)
     this.root.remove(layer.outline)
-    this.layers.delete(type)
+    this.layers.delete(id)
   }
 }

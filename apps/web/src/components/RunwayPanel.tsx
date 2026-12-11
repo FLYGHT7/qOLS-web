@@ -3,6 +3,7 @@ import { useLayerStore } from '@/store/layerStore'
 import { parseRunwayGeoJSON } from '@/lib/parseRunwayGeoJSON'
 import { crsDef, implausibleReason, isSupportedWkid, SUPPORTED_CRS_HINT } from '@/map/projection'
 import InputLayersPanel from './InputLayersPanel'
+import CoordinateInput from './CoordinateInput'
 import RunwayCoordinates from './RunwayCoordinates'
 import { thresholdSide, type RunwayInput } from '@ols/geometry'
 import type { RunwayClassification, AerodromeCode } from '@/types/api'
@@ -26,7 +27,7 @@ interface Props {
   onCodeChange: (c: AerodromeCode) => void
 }
 
-type InputMode = 'draw' | 'upload'
+type InputMode = 'coords' | 'draw' | 'upload'
 
 export default function RunwayPanel({ direction, onDirectionChange, onDetectDirection, cls, onClsChange, code, onCodeChange }: Props) {
   const setRunwayInput = useLayerStore((s) => s.setRunwayInput)
@@ -34,7 +35,7 @@ export default function RunwayPanel({ direction, onDirectionChange, onDetectDire
   const runwayInput = useLayerStore((s) => s.runwayInput)
   const wkid = useLayerStore((s) => s.spatialReferenceWkid)
 
-  const [mode, setMode] = useState<InputMode>('draw')
+  const [mode, setMode] = useState<InputMode>('coords')
   const [error, setError] = useState<string | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
 
@@ -71,13 +72,22 @@ export default function RunwayPanel({ direction, onDirectionChange, onDetectDire
 
   return (
     <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-3">
-      <div role="group" aria-label="Runway input" className="grid grid-cols-2 gap-1">
+      <div role="group" aria-label="Runway input" className="grid grid-cols-3 gap-1">
+        <button type="button" className="btn" aria-pressed={mode === 'coords'} onClick={() => setMode('coords')}>
+          Coords
+        </button>
         <button type="button" className="btn" aria-pressed={mode === 'draw'} onClick={() => setMode('draw')}>
-          Draw on map
+          Draw
         </button>
         <button type="button" className="btn" aria-pressed={mode === 'upload'} onClick={() => setMode('upload')}>
-          GeoJSON file
+          GeoJSON
         </button>
+      </div>
+
+      {/* Hidden, not unmounted: typed coordinates survive a look at the other tabs. */}
+      <div className={mode === 'coords' ? 'space-y-3' : 'hidden'}>
+        <CoordinateInput onDetectDirection={onDetectDirection} />
+        {runwayInput && <RunwayCoordinates runway={runwayInput} />}
       </div>
 
       {mode === 'draw' && <InputLayersPanel direction={direction} onDetectDirection={onDetectDirection} />}
@@ -145,10 +155,10 @@ export default function RunwayPanel({ direction, onDirectionChange, onDetectDire
           <legend className="mb-1 text-xs text-neutral-300">Landing / take-off direction</legend>
           <div className="grid grid-cols-2 gap-1">
             <button type="button" className="btn" aria-pressed={direction === 0} onClick={() => onDirectionChange(0)}>
-              Start → End
+              THR 1 → THR 2
             </button>
             <button type="button" className="btn" aria-pressed={direction === -1} onClick={() => onDirectionChange(-1)}>
-              End → Start
+              THR 2 → THR 1
             </button>
           </div>
         </fieldset>

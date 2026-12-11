@@ -9,6 +9,7 @@ import { useBasemapStore, BASEMAP_TILE_URLS, type BasemapId } from '@/store/base
 import { useBuildingStore } from '@/store/buildingStore'
 import type { SurfaceType } from '@/types/surfaces'
 import { SurfaceLayers, isSurfacePick } from './surfaceLayers'
+import { PenetrationLayers } from './penetration'
 import { useGeoidSync } from '@/hooks/useGeoidSync'
 import { layerStyles, LAYER_ORDER } from './layerStyles'
 import MapControls from '@/components/MapControls'
@@ -23,9 +24,11 @@ const basemapLayers = new WeakMap<Cesium.Viewer, Map<BasemapId, Cesium.ImageryLa
 /** Scene objects owned by one viewer (outside React state: they are mutable Cesium objects). */
 interface SceneParts {
   surfaces: SurfaceLayers
+  penetration: PenetrationLayers
   runways: Cesium.CustomDataSource
   thresholds: Cesium.CustomDataSource
   pending: Cesium.CustomDataSource
+  confirmed: Cesium.CustomDataSource
   /** Cesium World Terrain, when the ion token is set (it loads asynchronously). */
   terrain?: Cesium.Terrain
 }
@@ -58,7 +61,7 @@ export default function MapView({ className }: { className?: string }) {
   const buildingTilesetRef = useRef<Cesium.Cesium3DTileset | null>(null)
   const clickHandlerRef = useRef<Cesium.ScreenSpaceEventHandler | null>(null)
   /** Feature arrays the camera already flew to, so rebuilds for other reasons do not move it. */
-  const lastFlownRef = useRef(new Map<SurfaceType, unknown>())
+  const lastFlownRef = useRef(new Map<import('@/lib/layers').LayerId, unknown>())
 
   const results = useSurfaceStore((s) => s.results)
   const visibility = useSurfaceStore((s) => s.visibility)
@@ -159,14 +162,17 @@ export default function MapView({ className }: { className?: string }) {
 
     const parts: SceneParts = {
       surfaces: new SurfaceLayers(viewer),
+      penetration: new PenetrationLayers(viewer),
       runways: new Cesium.CustomDataSource('runways'),
       thresholds: new Cesium.CustomDataSource('thresholds'),
       pending: new Cesium.CustomDataSource('pending'),
+      confirmed: new Cesium.CustomDataSource('confirmed'),
       terrain,
     }
     void viewer.dataSources.add(parts.runways)
     void viewer.dataSources.add(parts.thresholds)
     void viewer.dataSources.add(parts.pending)
+    void viewer.dataSources.add(parts.confirmed)
     sceneParts.set(viewer, parts)
 
     viewerRef.current = viewer
@@ -256,11 +262,69 @@ export default function MapView({ className }: { className?: string }) {
     }
   }, [results, visibility, wkid, geoidN, exaggeration, relativeHeight])
 
-  // ── Terrain heights along the runway, and at the threshold: the elevations ──
   const x0 = useLayerStore((s) => s.runwayInput?.centerlineStart.x)
   const y0 = useLayerStore((s) => s.runwayInput?.centerlineStart.y)
   const x1 = useLayerStore((s) => s.runwayInput?.centerlineEnd.x)
   const y1 = useLayerStore((s) => s.runwayInput?.centerlineEnd.y)
+
+  // ── Terrain above the surfaces ─────────────────────────────────────────
+  // Needs the geoid of this spot: without it the comparison would use the wrong zero.
+  const meta = useSurfaceStore((s) => s.meta)
+  const geoidReady = useLayerStore((s) => s.geoidReady)
+  useEffect(() => {
+    const viewer = viewerRef.current
+    const parts = viewer && sceneParts.get(viewer)
+    const terrain = parts?.terrain
+    if (!parts || !terrain) return
+    const sync = () => {
+      parts.penetration.sync(results, meta, visibility, wkid, geoidN, geoidReady ? terrain.provider : null,
+        (id, summary) => useSurfaceStore.setState((s) => ({ penetration: { ...s.penetration, [id]: summary } })))
+    }
+    if (terrain.ready) { sync(); return }
+    return terrain.readyEvent.addEventListener(sync)
+  }, [results, meta, visibility, wkid, geoidN, geoidReady])
+
+  // ── Confirmed runway: centerline with its THR 1 / THR 2 ends ───────────
+  useEffect(() => {
+    const viewer = viewerRef.current
+    const parts = viewer && sceneParts.get(viewer)
+    if (!viewer || !parts) return
+    parts.confirmed.entities.removeAll()
+    const runway = useLayerStore.getState().runwayInput
+    if (runway) {
+      const ends = [runway.centerlineStart, runway.centerlineEnd].map((p) =>
+        Cesium.Cartesian3.fromDegrees(...projectedToWGS84(p.x, p.y, wkid)),
+      )
+      parts.confirmed.entities.add({
+        polyline: { positions: ends, width: 4, material: Cesium.Color.YELLOW, clampToGround: true },
+      })
+      ends.forEach((position, i) => {
+        parts.confirmed.entities.add({
+          position,
+          label: {
+            text: `THR ${i + 1}`,
+            font: '600 13px sans-serif',
+            fillColor: Cesium.Color.WHITE,
+            showBackground: true,
+            backgroundColor: Cesium.Color.BLACK.withAlpha(0.7),
+            pixelOffset: new Cesium.Cartesian2(0, -14),
+            heightReference: Cesium.HeightReference.CLAMP_TO_GROUND,
+            disableDepthTestDistance: Number.POSITIVE_INFINITY,
+          },
+        })
+      })
+      // A runway typed or loaded from a file may be anywhere: go to it. A drawn one is in view.
+      if (!useGeometryLayerStore.getState().selectedRunwayId) {
+        viewer.camera.flyToBoundingSphere(Cesium.BoundingSphere.fromPoints(ends), {
+          duration: 0.8,
+          offset: new Cesium.HeadingPitchRange(0, -Cesium.Math.PI_OVER_FOUR * 1.5, 7000),
+        })
+      }
+    }
+    viewer.scene.requestRender()
+  }, [x0, y0, x1, y1, wkid])
+
+  // ── Terrain heights along the runway, and at the threshold: the elevations ──
   const tx = threshold?.x
   const ty = threshold?.y
   const setTerrainSamples = useLayerStore((s) => s.setTerrainSamples)

@@ -1,11 +1,12 @@
 import { ChevronDown, Eye, EyeOff, Trash2 } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { RunwayInput } from '@ols/geometry'
 import type { IcaoRuleSet, RunwayClassification, AerodromeCode } from '@/types/api'
 import { SURFACE_LABELS, SURFACE_TYPES, type SurfaceType } from '@/types/surfaces'
 import { useSurfaceStore } from '@/store/surfaceStore'
 import { useLayerStore } from '@/store/layerStore'
 import { layerStyles } from '@/map/layerStyles'
+import { layersOf, numberOf, type LayerId } from '@/lib/layers'
 import ApproachForm from './forms/ApproachForm'
 import ConicalForm from './forms/ConicalForm'
 import InnerHorizontalForm from './forms/InnerHorizontalForm'
@@ -42,7 +43,12 @@ export default function SurfacePanel({ rules, cls, code }: Props) {
   const activeSurface = useSurfaceStore((s) => s.activeSurface)
   const setActiveSurface = useSurfaceStore((s) => s.setActiveSurface)
   const clearResults = useSurfaceStore((s) => s.clearResults)
+  const clearSurface = useSurfaceStore((s) => s.clearSurface)
   const toggleVisibility = useSurfaceStore((s) => s.toggleVisibility)
+  const setSurfaceVisibility = useSurfaceStore((s) => s.setSurfaceVisibility)
+  const meta = useSurfaceStore((s) => s.meta)
+  const setNote = useSurfaceStore((s) => s.setNote)
+  const penetration = useSurfaceStore((s) => s.penetration)
   const results = useSurfaceStore((s) => s.results)
   const visibility = useSurfaceStore((s) => s.visibility)
   const runwayInput = useLayerStore((s) => s.runwayInput)
@@ -52,7 +58,18 @@ export default function SurfacePanel({ rules, cls, code }: Props) {
   // Key forces form remount (state reset) when classification or code changes.
   const formKey = `${cls}-${code}`
   const hasRunway = !!runwayInput
-  const hasResults = SURFACE_TYPES.some((t) => results[t]?.length)
+  const hasResults = SURFACE_TYPES.some((t) => layersOf(results, t).length)
+
+  const note = `${cls.replace('Precision Approach ', '')} · code ${code} · THR ${runway.direction === 0 ? '1 → 2' : '2 → 1'}`
+  useEffect(() => setNote(note), [note, setNote])
+
+  function terrainNote(id: LayerId) {
+    const p = penetration[id]
+    if (!p || p.features !== results[id]) return null
+    return p.maxOverM > 0
+      ? <span className="block text-xs text-red-300">Terrain above: up to +{p.maxOverM} m</span>
+      : <span className="hint block">No terrain above it</span>
+  }
 
   function form(type: SurfaceType) {
     const props = { runway, hasRunway, rules, cls, code }
@@ -79,8 +96,9 @@ export default function SurfacePanel({ rules, cls, code }: Props) {
       <ul className="min-h-0 flex-1 overflow-y-auto">
         {SURFACE_TYPES.map((type) => {
           const open = expanded && activeSurface === type
-          const calculated = !!results[type]?.length
-          const visible = visibility[type] ?? true
+          const layers = layersOf(results, type)
+          const calculated = layers.length > 0
+          const visible = layers.some((id) => visibility[id] ?? true)
           const style = layerStyles[type]
           return (
             <li key={type} className={`border-b border-neutral-800 ${open ? 'bg-neutral-800/40' : ''}`}>
@@ -113,7 +131,7 @@ export default function SurfacePanel({ rules, cls, code }: Props) {
                     <button
                       type="button"
                       className="btn btn-ghost btn-icon"
-                      onClick={() => toggleVisibility(type)}
+                      onClick={() => setSurfaceVisibility(type, !visible)}
                       aria-label={`${visible ? 'Hide' : 'Show'} ${TITLES[type]}`}
                       title={visible ? 'Hide on map' : 'Show on map'}
                     >
@@ -122,7 +140,7 @@ export default function SurfacePanel({ rules, cls, code }: Props) {
                     <button
                       type="button"
                       className="btn btn-ghost btn-icon"
-                      onClick={() => clearResults(type)}
+                      onClick={() => clearSurface(type)}
                       aria-label={`Remove ${TITLES[type]}`}
                       title="Remove from map"
                     >
@@ -131,13 +149,36 @@ export default function SurfacePanel({ rules, cls, code }: Props) {
                   </>
                 )}
               </div>
+              {layers.length === 1 && <div className="pb-1.5 pl-9">{terrainNote(layers[0])}</div>}
+              {layers.length > 1 && (
+                <ul aria-label={`${TITLES[type]} results`} className="pb-1 pl-9 pr-2">
+                  {layers.map((id) => {
+                    const shown = visibility[id] ?? true
+                    const name = `${TITLES[type]} ${numberOf(id)}`
+                    return (
+                      <li key={id} className="flex items-center gap-1">
+                        <span className="hint min-w-0 flex-1">{numberOf(id)}. {meta[id]?.note}{terrainNote(id)}</span>
+                        <button type="button" className="btn btn-ghost btn-icon" onClick={() => toggleVisibility(id)}
+                          aria-label={`${shown ? 'Hide' : 'Show'} ${name}`}>
+                          {shown ? <Eye className="size-3.5" /> : <EyeOff className="size-3.5 text-neutral-500" />}
+                        </button>
+                        <button type="button" className="btn btn-ghost btn-icon" onClick={() => clearResults(id)}
+                          aria-label={`Remove ${name}`}>
+                          <Trash2 className="size-3.5" />
+                        </button>
+                      </li>
+                    )
+                  })}
+                </ul>
+              )}
               {open && <div key={formKey} className="space-y-3 px-3 pt-1 pb-3">{form(type)}</div>}
             </li>
           )
         })}
       </ul>
 
-      <div className="shrink-0 border-t border-neutral-800 p-3">
+      <div className="shrink-0 space-y-2 border-t border-neutral-800 p-3">
+        {hasResults && <p className="hint">Red on the map: terrain higher than a surface (map terrain, ±20 m).</p>}
         <button type="button" onClick={() => clearResults()} disabled={!hasResults} className="btn w-full">
           Clear all surfaces
         </button>

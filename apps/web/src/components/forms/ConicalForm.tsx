@@ -30,7 +30,11 @@ export default function ConicalForm({ runway, hasRunway, rules, cls, code }: Pro
 
   function calculate() {
     if (!hasRunway) return
-    void runCalculation('conical', { runway, radiusM, heightM: derived.topElevationM })
+    void runCalculation('conical', {
+      runway, radiusM, heightM: derived.topElevationM,
+      // Not used by the calculation: the terrain comparison needs the slope of the conical.
+      innerRadiusM: rules.inner_horizontal.radius_m[cls][code], slopePct: rules.conical.slope_pct,
+    })
   }
 
   return (
