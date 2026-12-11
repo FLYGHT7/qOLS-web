@@ -30,3 +30,13 @@ export function parseAngle(text: string, axis: 'lat' | 'lon'): number | null {
   if (value > (axis === 'lat' ? 90 : 180)) return null
   return negative || letters[0] === 'S' || letters[0] === 'W' ? -value : value
 }
+
+/** Degrees-minutes-seconds with hemisphere, e.g. 087°13'12.0"W. */
+export function formatAngle(deg: number, axis: 'lat' | 'lon'): string {
+  const tenths = Math.round(Math.abs(deg) * 36_000)
+  const d = String(Math.floor(tenths / 36_000)).padStart(axis === 'lat' ? 2 : 3, '0')
+  const m = String(Math.floor((tenths % 36_000) / 600)).padStart(2, '0')
+  const s = ((tenths % 600) / 10).toFixed(1).padStart(4, '0')
+  const hemisphere = axis === 'lat' ? (deg < 0 ? 'S' : 'N') : deg < 0 ? 'W' : 'E'
+  return `${d}°${m}'${s}"${hemisphere}`
+}

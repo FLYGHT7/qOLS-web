@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseAngle } from './dms'
+import { formatAngle, parseAngle } from './dms'
 
 const TONCONTIN_LAT = 14 + 3 / 60 + 10.4 / 3600
 
@@ -32,5 +32,13 @@ describe('parseAngle', () => {
     ['-14 03 10 S', 'lat'], // sign and letter together are ambiguous
   ] as const)('rejects %s as %s', (text, axis) => {
     expect(parseAngle(text, axis)).toBeNull()
+  })
+})
+
+describe('formatAngle', () => {
+  it('writes degrees-minutes-seconds that parse back', () => {
+    expect(formatAngle(TONCONTIN_LAT, 'lat')).toBe(`14°03'10.4"N`)
+    expect(formatAngle(-87.22, 'lon')).toBe(`087°13'12.0"W`)
+    expect(formatAngle(-13.9999999, 'lat')).toBe(`14°00'00.0"S`)
   })
 })

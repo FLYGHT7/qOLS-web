@@ -63,16 +63,16 @@ export default function OFZForm({ runway, hasRunway, rules, cls, code }: Props) 
   return (
     <div className="space-y-2">
       <ElevationFields runway={runway} hasRunway={hasRunway} show={['start', 'end', 'arp']} />
-      <hr className="border-neutral-800" />
+      <hr className="border-white/10" />
       <NumInput label="Width" value={p.widthM} unit="m" onChange={(v) => set('widthM', v)} />
       <NumInput label="IT Slope" value={p.ihSlopePct} unit="%" step={0.1} onChange={(v) => set('ihSlopePct', v)} />
-      <hr className="border-neutral-800" />
+      <hr className="border-white/10" />
       <p className="pt-1 text-xs font-semibold text-neutral-200">Inner Approach</p>
       <NumInput label="Width" value={p.innerApproachWidthM} unit="m" onChange={(v) => set('innerApproachWidthM', v)} />
       <NumInput label="Dist THR" value={p.innerApproachDistFromThrM} unit="m" onChange={(v) => set('innerApproachDistFromThrM', v)} />
       <NumInput label="Length" value={p.innerApproachLengthM} unit="m" onChange={(v) => set('innerApproachLengthM', v)} />
       <NumInput label="Slope" value={p.innerApproachSlopePct} unit="%" step={0.01} onChange={(v) => set('innerApproachSlopePct', v)} />
-      <hr className="border-neutral-800" />
+      <hr className="border-white/10" />
       <p className="pt-1 text-xs font-semibold text-neutral-200">Balked Landing</p>
       <NumInput label="Width" value={p.balkedWidthM} unit="m" onChange={(v) => set('balkedWidthM', v)} />
       <NumInput label="Dist THR" value={p.balkedDistFromThrM} unit="m" onChange={(v) => set('balkedDistFromThrM', v)} />

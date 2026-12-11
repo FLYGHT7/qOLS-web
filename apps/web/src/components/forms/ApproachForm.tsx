@@ -42,7 +42,7 @@ export default function ApproachForm({ runway, hasRunway, rules, cls, code }: Pr
     <div className="space-y-2">
       <NumInput label="Width App" value={p.approachWidthM} unit="m" onChange={(v) => set('approachWidthM', v)} />
       <ElevationFields runway={runway} hasRunway={hasRunway} show={['start', 'end', 'arp']} />
-      <hr className="border-neutral-800" />
+      <hr className="border-white/10" />
       <NumInput label="L1" value={p.firstSectionLengthM} unit="m" onChange={(v) => set('firstSectionLengthM', v)} />
       <NumInput label="L2" value={p.secondSectionLengthM} unit="m" onChange={(v) => set('secondSectionLengthM', v)} />
       <NumInput label="LH" value={p.horizontalSectionLengthM} unit="m" onChange={(v) => set('horizontalSectionLengthM', v)} />

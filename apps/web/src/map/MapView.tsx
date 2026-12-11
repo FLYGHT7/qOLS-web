@@ -10,6 +10,8 @@ import { useBuildingStore } from '@/store/buildingStore'
 import type { SurfaceType } from '@/types/surfaces'
 import { SurfaceLayers, isSurfacePick } from './surfaceLayers'
 import { PenetrationLayers } from './penetration'
+import { HeightLabels } from './heightLabels'
+import { attachCursorReadout } from './cursorReadout'
 import { useGeoidSync } from '@/hooks/useGeoidSync'
 import { layerStyles, LAYER_ORDER } from './layerStyles'
 import MapControls from '@/components/MapControls'
@@ -25,6 +27,7 @@ const basemapLayers = new WeakMap<Cesium.Viewer, Map<BasemapId, Cesium.ImageryLa
 interface SceneParts {
   surfaces: SurfaceLayers
   penetration: PenetrationLayers
+  heights: HeightLabels
   runways: Cesium.CustomDataSource
   thresholds: Cesium.CustomDataSource
   pending: Cesium.CustomDataSource
@@ -96,6 +99,10 @@ export default function MapView({ className }: { className?: string }) {
   const relativeHeight = arpElevation + geoidN
 
   const buildingEnabled = useBuildingStore((s) => s.enabled)
+  const showTerrainAbove = useBasemapStore((s) => s.showTerrainAbove)
+  const showHeights = useBasemapStore((s) => s.showHeights)
+  const surfaceOpacity = useBasemapStore((s) => s.surfaceOpacity)
+  const readoutRef = useRef<HTMLParagraphElement>(null)
 
   const ionToken = import.meta.env.VITE_CESIUM_ION_TOKEN as string | undefined
 
@@ -163,6 +170,7 @@ export default function MapView({ className }: { className?: string }) {
     const parts: SceneParts = {
       surfaces: new SurfaceLayers(viewer),
       penetration: new PenetrationLayers(viewer),
+      heights: new HeightLabels(viewer),
       runways: new Cesium.CustomDataSource('runways'),
       thresholds: new Cesium.CustomDataSource('thresholds'),
       pending: new Cesium.CustomDataSource('pending'),
@@ -177,8 +185,10 @@ export default function MapView({ className }: { className?: string }) {
 
     viewerRef.current = viewer
     const detachPerfHud = attachPerfHud(viewer)
+    const detachReadout = attachCursorReadout(viewer, readoutRef.current!)
 
     return () => {
+      detachReadout()
       detachPerfHud()
       viewer.destroy()
       viewerRef.current = null
@@ -252,7 +262,8 @@ export default function MapView({ className }: { className?: string }) {
     const parts = viewer && sceneParts.get(viewer)
     if (!viewer || !parts) return
     const height = { geoidN, exaggeration, relativeHeight }
-    const created = parts.surfaces.sync(results, visibility, wkid, height, LAYER_ORDER)
+    const created = parts.surfaces.sync(results, visibility, wkid, height, LAYER_ORDER, surfaceOpacity)
+    parts.heights.sync(showHeights ? results : {}, visibility, wkid, height)
     // A height change (geoid, exaggeration) rebuilds every layer: that is not a new result.
     const newResults = created.filter((t) => results[t] !== lastFlownRef.current.get(t))
     for (const t of created) lastFlownRef.current.set(t, results[t])
@@ -260,8 +271,9 @@ export default function MapView({ className }: { className?: string }) {
       const sphere = parts.surfaces.boundingSphere(newResults)
       if (sphere) viewer.camera.flyToBoundingSphere(sphere, { duration: 0.8 })
     }
-  }, [results, visibility, wkid, geoidN, exaggeration, relativeHeight])
+  }, [results, visibility, wkid, geoidN, exaggeration, relativeHeight, surfaceOpacity, showHeights])
 
+  const endNames = useLayerStore((s) => s.runwaySource?.idents)
   const x0 = useLayerStore((s) => s.runwayInput?.centerlineStart.x)
   const y0 = useLayerStore((s) => s.runwayInput?.centerlineStart.y)
   const x1 = useLayerStore((s) => s.runwayInput?.centerlineEnd.x)
@@ -276,13 +288,15 @@ export default function MapView({ className }: { className?: string }) {
     const parts = viewer && sceneParts.get(viewer)
     const terrain = parts?.terrain
     if (!parts || !terrain) return
+    // Switched off, the comparison still runs: the panel keeps reporting the heights.
+    const red = showTerrainAbove ? visibility : Object.fromEntries(Object.keys(results).map((id) => [id, false]))
     const sync = () => {
-      parts.penetration.sync(results, meta, visibility, wkid, geoidN, geoidReady ? terrain.provider : null,
+      parts.penetration.sync(results, meta, red, wkid, geoidN, geoidReady ? terrain.provider : null,
         (id, summary) => useSurfaceStore.setState((s) => ({ penetration: { ...s.penetration, [id]: summary } })))
     }
     if (terrain.ready) { sync(); return }
     return terrain.readyEvent.addEventListener(sync)
-  }, [results, meta, visibility, wkid, geoidN, geoidReady])
+  }, [results, meta, visibility, wkid, geoidN, geoidReady, showTerrainAbove])
 
   // ── Confirmed runway: centerline with its THR 1 / THR 2 ends ───────────
   useEffect(() => {
@@ -302,19 +316,21 @@ export default function MapView({ className }: { className?: string }) {
         parts.confirmed.entities.add({
           position,
           label: {
-            text: `THR ${i + 1}`,
+            text: endNames ? `RWY ${endNames[i]}` : `THR ${i + 1}`,
             font: '600 13px sans-serif',
             fillColor: Cesium.Color.WHITE,
             showBackground: true,
             backgroundColor: Cesium.Color.BLACK.withAlpha(0.7),
-            pixelOffset: new Cesium.Cartesian2(0, -14),
+            // Beside the runway: the surface heights are written on it.
+            horizontalOrigin: Cesium.HorizontalOrigin.RIGHT,
+            pixelOffset: new Cesium.Cartesian2(-32, 0),
             heightReference: Cesium.HeightReference.CLAMP_TO_GROUND,
             disableDepthTestDistance: Number.POSITIVE_INFINITY,
           },
         })
       })
       // A runway typed or loaded from a file may be anywhere: go to it. A drawn one is in view.
-      if (!useGeometryLayerStore.getState().selectedRunwayId) {
+      if (!useGeometryLayerStore.getState().selectedRunwayId || useLayerStore.getState().runwaySource) {
         viewer.camera.flyToBoundingSphere(Cesium.BoundingSphere.fromPoints(ends), {
           duration: 0.8,
           offset: new Cesium.HeadingPitchRange(0, -Cesium.Math.PI_OVER_FOUR * 1.5, 7000),
@@ -322,7 +338,7 @@ export default function MapView({ className }: { className?: string }) {
       }
     }
     viewer.scene.requestRender()
-  }, [x0, y0, x1, y1, wkid])
+  }, [x0, y0, x1, y1, wkid, endNames])
 
   // ── Terrain heights along the runway, and at the threshold: the elevations ──
   const tx = threshold?.x
@@ -598,18 +614,40 @@ export default function MapView({ className }: { className?: string }) {
     viewer.scene.requestRender()
   }
 
+  /** Look straight down at what is in the middle of the view, north up. */
+  function topView() {
+    const viewer = viewerRef.current
+    if (!viewer) return
+    const canvas = viewer.scene.canvas
+    const ray = viewer.camera.getPickRay(new Cesium.Cartesian2(canvas.clientWidth / 2, canvas.clientHeight / 2))
+    const target = ray && viewer.scene.globe.pick(ray, viewer.scene)
+    if (!target) return
+    const range = Cesium.Cartesian3.distance(viewer.camera.positionWC, target)
+    viewer.camera.flyToBoundingSphere(new Cesium.BoundingSphere(target, 0), {
+      duration: 0.6,
+      offset: new Cesium.HeadingPitchRange(0, -Cesium.Math.PI_OVER_TWO, range),
+    })
+  }
+
   return (
     <div ref={containerRef} className={`relative ${className ?? ''}`}>
       <MapControls
         onZoomIn={() => zoom(1)}
         onZoomOut={() => zoom(-1)}
         onResetView={() => viewerRef.current?.camera.flyHome(1)}
+        onTopView={topView}
+      />
+
+      {/* Position and ground height under the cursor (written directly, without re-rendering React) */}
+      <p
+        ref={readoutRef}
+        className="glass pointer-events-none absolute right-(--map-right) bottom-14 z-10 rounded-full px-3 py-1.5 text-xs text-neutral-100 tabular-nums empty:hidden"
       />
 
       {/* Drawing instructions sit on the map, where the clicks go */}
       {drawMode !== 'none' && (
         <div className="absolute bottom-10 left-1/2 z-30 flex w-max max-w-[90%] -translate-x-1/2 items-center gap-3
-                        rounded-lg border border-yellow-600 bg-neutral-900 py-1.5 pr-1.5 pl-3 text-xs text-yellow-200">
+                        glass rounded-full py-1.5 pr-1.5 pl-4 text-xs text-yellow-200">
           <span role="status">{DRAW_PROMPTS[drawMode]}</span>
           <button type="button" className="btn" onClick={() => { setPendingStart(null); setMode('none') }}>
             Cancel
@@ -618,17 +656,17 @@ export default function MapView({ className }: { className?: string }) {
       )}
 
       {/* Map warnings, stacked so they never cover each other */}
-      <div className="absolute top-14 left-1/2 z-20 flex w-max max-w-[min(28rem,90%)] -translate-x-1/2 flex-col gap-2 text-center text-xs">
+      <div className="absolute top-32 left-1/2 z-20 flex w-max max-w-[min(28rem,90%)] -translate-x-1/2 flex-col gap-2 text-center text-xs">
         {/* Without the ion token there is no terrain: surfaces cannot be checked against hills */}
         {!ionToken && (
-          <p className="rounded-lg border border-amber-700 bg-neutral-900 px-3 py-2 text-amber-300">
+          <p className="glass rounded-2xl px-4 py-2 text-amber-300">
             {buildingEnabled ? 'Terrain and 3D buildings need' : '3D terrain needs'}{' '}
-            <code className="rounded-sm bg-neutral-800 px-1 font-mono">VITE_CESIUM_ION_TOKEN</code>
+            <code className="rounded-md bg-white/12 px-1 font-mono">VITE_CESIUM_ION_TOKEN</code>
           </p>
         )}
         {/* Threshold far from the ground: the 3D comparison against terrain would be meaningless */}
         {shownMismatch && (
-          <p role="alert" className="rounded-lg border border-red-700 bg-neutral-900 px-3 py-2 text-red-300">
+          <p role="alert" className="glass rounded-2xl px-4 py-2 text-red-300">
             The threshold is at {shownMismatch.thresholdM.toFixed(0)} m but the terrain under it is at
             about {shownMismatch.terrainM.toFixed(0)} m
             ({Math.abs(shownMismatch.thresholdM - shownMismatch.terrainM).toFixed(0)} m apart).
@@ -643,7 +681,7 @@ export default function MapView({ className }: { className?: string }) {
           className="absolute z-20 pointer-events-auto"
           style={{ left: popup.x + 12, top: popup.y - 40 }}
         >
-          <div className="bg-neutral-900/95 backdrop-blur-xs border border-neutral-600 rounded-lg px-3 py-2 shadow-xl flex items-center gap-2">
+          <div className="glass rounded-full py-1.5 pr-1.5 pl-4 flex items-center gap-2">
             <span
               className="w-2.5 h-2.5 rounded-xs shrink-0"
               style={{

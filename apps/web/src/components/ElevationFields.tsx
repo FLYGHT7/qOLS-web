@@ -19,6 +19,8 @@ export default function ElevationFields({ runway, hasRunway, show, label }: Prop
   const geoidReady = useLayerStore((s) => s.geoidReady)
   const terrain = hasRunway && samples && geoidReady ? terrainElevations(samples, geoidN, thresholdSide(runway)) : null
   const measured = !!terrain && show.every((k) => elevationOf(runway, k) === terrain[k])
+  const source = useLayerStore((s) => s.runwaySource)
+  const published = hasRunway && !!source && show.every((k) => elevationOf(runway, k) === source.elevations[k])
 
   return (
     <>
@@ -34,7 +36,8 @@ export default function ElevationFields({ runway, hasRunway, show, label }: Prop
           onChange={(v) => setElevations({ [key]: v })}
         />
       ))}
-      {measured && (
+      {published && <p className="text-xs text-amber-300">From OurAirports, not official. Check against the AIP.</p>}
+      {measured && !published && (
         <p className="text-xs text-amber-300">Measured from the map terrain (±20 m). Type the official values for real studies.</p>
       )}
       {terrain && !measured && (

@@ -42,13 +42,13 @@ export default function TakeOffForm({ runway, hasRunway, code }: Props) {
     <div className="space-y-2">
       <ElevationFields runway={runway} hasRunway={hasRunway} show={[derKey]} label="DER Elevation" />
       <p className="hint">Climbs past the {runway.direction === 0 ? 'end' : 'start'} of the centerline.</p>
-      <hr className="border-neutral-800" />
+      <hr className="border-white/10" />
       <NumInput label="Width Dep" value={p.initialWidthM} unit="m" onChange={(v) => set('initialWidthM', v)} />
       <NumInput label="Max Width" value={p.maxWidthM} unit="m" onChange={(v) => set('maxWidthM', v)} />
       <NumInput label="Divergence" value={p.divergencePct} unit="%" step={0.1} onChange={(v) => set('divergencePct', v)} />
       <NumInput label="Slope" value={p.slopePct} unit="%" step={0.1} onChange={(v) => set('slopePct', v)} />
       <NumInput label="Surface Length" value={p.surfaceLengthM} unit="m" onChange={(v) => set('surfaceLengthM', v)} />
-      <hr className="border-neutral-800" />
+      <hr className="border-white/10" />
       <NumInput label="Start Dist" value={p.startDistanceM} unit="m" onChange={(v) => set('startDistanceM', v)} />
       <NumInput label="CWY Length" value={p.clearwayLengthM} unit="m" onChange={(v) => set('clearwayLengthM', v)} />
       <p className="hint">Effective start = max(Start Dist, CWY Length)</p>

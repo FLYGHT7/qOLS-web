@@ -92,6 +92,10 @@ The surface functions are literal ports of the qOLS scripts; `runway.ts` adapts 
 - A surface type can hold several results (`lib/layers.ts`): ids `approach`, `approach#2`… `Calculate` updates the latest, **Add as new result** keeps both. Anything iterating results uses `typeOf(id)`. Saved projects keep one row per type with every result packed in it (no migration).
 - `map/penetration.ts` paints red on the ground where the map terrain is more than 5 m above a surface, and reports the maximum per result. The sampling grid is `packages/geometry/src/terrainGrid.ts`; the conical is compared on its real slope (it is drawn as a flat disc, like qOLS) and needs `innerRadiusM` / `slopePct` in its params. It runs only once the geoid of the runway is known.
 
+## Map display
+
+`MapControls.tsx` → Display: red terrain on/off, surface heights (`geometry/src/levelLabels.ts` + `map/heightLabels.ts`) and fill opacity; state in `basemapStore`. The cursor readout (`map/cursorReadout.ts`) writes to the DOM directly, without React renders.
+
 ## CRS constraint
 
 All geometry math runs in projected coordinates (metres). Never pass WGS84 lon/lat into geometry functions. Like qOLS (which calculates in the QGIS project CRS), the app calculates in the CRS of the input: supported CRSs are UTM WGS 84 (EPSG:326xx/327xx) and Colombian MAGNA-SIRGAS (EPSG:3114–3118, 9377), registered in `apps/web/src/map/projection.ts` with their EPSG areas of use. To add one, add its proj4 string and area there (check with `projinfo EPSG:xxxx`).
@@ -127,8 +131,11 @@ Forms submit through `useSurfaceStore().calculate` and `CalculateButton`, which 
 
 `SURFACE_LABELS` names the surfaces inside the exported GeoJSON; change UI wording in `SurfacePanel.tsx` instead.
 
+### Look: floating glass over a full-bleed map
+The map fills the window; the top bar, both panels and every menu float on it with the `glass` class (client asked for an Apple "liquid glass" look). Rules: the tint stays at 0.84 so 12 px text passes 4.5:1 on a white basemap; never nest `glass` inside `glass`; anything placed on the map offsets by `--map-left` / `--map-right` (set in `App.tsx`) so panels never cover controls or the required map credits. Corners: panels `rounded-3xl`, rows and menus `rounded-2xl`, fields `rounded-xl`, buttons round; exclusive choices use `segmented`.
+
 ### UI vocabulary
-Use the classes in `index.css` (`btn`, `btn-primary`, `btn-icon`, `btn-ghost`, `field`, `hint`, `panel-title`); toggles set `aria-pressed`. Icons come from `lucide-react`, never emoji or glyphs. Text is 12 px or larger and secondary text is `neutral-400` or lighter. UI copy is English.
+Use the classes in `index.css` (`btn`, `btn-primary`, `btn-icon`, `btn-ghost`, `segmented`, `field`, `glass`, `hint`, `panel-title`); toggles set `aria-pressed`. Icons come from `lucide-react`, never emoji or glyphs. Text is 12 px or larger and secondary text is `neutral-400` or lighter. UI copy is English.
 
 ### Elevations are measured at the drawn points, never defaulted
 There are no fixed defaults (client feedback A6; the old 2548 m values were one airport's and made surfaces float elsewhere). Z0, ZE and ARPH start `NaN` and are filled from the map terrain at the runway ends and the threshold (`terrainElevations` in `terrainCheck.ts`: terrain − EGM96 N; ARP = highest point), only once the geoid for that spot is known. Typed values and GeoJSON Z are never overwritten; moving a point re-measures it. The forms say when values are measured (approximate) and offer **Use terrain** when they differ. They live in `layerStore.runwayInput`, shared by all forms through `ElevationFields`; never copy them into local form state. Calculate stays disabled while one is missing.
@@ -144,7 +151,12 @@ There are no fixed defaults (client feedback A6; the old 2548 m values were one 
 The QGIS plugin exposes elevation fields (Z0, ZE, ARPH) per surface tab, not in the global Input Layers panel. Do not move them to `InputLayersPanel`.
 
 ### InputLayersPanel scope
-The Runway panel has three input tabs: **Coords** (default: THR 1 and THR 2 in degrees-minutes-seconds, `CoordinateInput.tsx` + `lib/dms.ts`; THR 1 = start), Draw and GeoJSON. All three stay valid when switching tabs.
+The Runway panel has foldable sections (`Section.tsx`): **Position** and **Operation** (direction, classification, code). Position has four input tabs, all valid when switching:
+- **Airport** (default, `AirportSearch.tsx`): search OurAirports data (public domain, not official, say so in the UI) served by `GET /api/airports`, then pick the landing end; `lib/airportRunway.ts` puts the threshold there, displaced if published. Rebuild the data with `apps/api/scripts/build_airports.py`.
+- **Coords**: THR 1 and THR 2 in degrees-minutes-seconds (`CoordinateInput.tsx` + `lib/dms.ts`; THR 1 = start).
+- Draw and GeoJSON.
+
+`layerStore.runwaySource` names the loaded airport (top bar summary, map end labels) and is cleared when the points change.
 
 `InputLayersPanel.tsx` contains only: runway and threshold selectors with their draw buttons (the runway is confirmed automatically), and the confirmed coordinates. No elevation inputs and no direction toggle (direction is in `RunwayPanel`).
 

@@ -88,7 +88,7 @@ export default function SurfacePanel({ rules, cls, code }: Props) {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       {!hasRunway && (
-        <p className="border-b border-neutral-800 px-3 py-2 text-xs text-amber-300">
+        <p className="border-b border-white/10 px-4 py-2 text-xs text-amber-300">
           Add a runway to enable calculation.
         </p>
       )}
@@ -101,13 +101,13 @@ export default function SurfacePanel({ rules, cls, code }: Props) {
           const visible = layers.some((id) => visibility[id] ?? true)
           const style = layerStyles[type]
           return (
-            <li key={type} className={`border-b border-neutral-800 ${open ? 'bg-neutral-800/40' : ''}`}>
+            <li key={type} className={`mx-2 my-1 overflow-hidden rounded-2xl ${open ? 'bg-white/8' : ''}`}>
               <div className="flex items-center gap-1 pr-2">
                 <button
                   type="button"
                   aria-expanded={open}
                   onClick={() => { setActiveSurface(type); setExpanded(!open) }}
-                  className="flex min-h-10 min-w-0 flex-1 items-center gap-2 pl-3 text-left hover:bg-neutral-800"
+                  className="flex min-h-10 min-w-0 flex-1 items-center gap-2 pl-3 text-left hover:bg-white/8"
                 >
                   <ChevronDown
                     aria-hidden
@@ -116,7 +116,7 @@ export default function SurfacePanel({ rules, cls, code }: Props) {
                   {/* Filled swatch = on the map; outline only = not calculated yet. */}
                   <span
                     aria-hidden
-                    className="size-3 shrink-0 rounded-xs border"
+                    className="size-3 shrink-0 rounded-sm border"
                     style={{
                       borderColor: style['fill-outline-color'],
                       backgroundColor: calculated && visible ? style['fill-color'] : 'transparent',
@@ -177,7 +177,7 @@ export default function SurfacePanel({ rules, cls, code }: Props) {
         })}
       </ul>
 
-      <div className="shrink-0 space-y-2 border-t border-neutral-800 p-3">
+      <div className="shrink-0 space-y-2 border-t border-white/10 p-3">
         {hasResults && <p className="hint">Red on the map: terrain higher than a surface (map terrain, ±20 m).</p>}
         <button type="button" onClick={() => clearResults()} disabled={!hasResults} className="btn w-full">
           Clear all surfaces

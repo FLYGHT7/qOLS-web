@@ -44,6 +44,13 @@ interface BasemapStore {
   projection: ProjectionId
   /** Terrain vertical exaggeration (1 = true scale). */
   verticalExaggeration: number
+  /** Red patches where the terrain is higher than a surface. */
+  showTerrainAbove: boolean
+  /** Surface heights written on the map. */
+  showHeights: boolean
+  /** Share of each surface's own fill opacity (0–1). */
+  surfaceOpacity: number
+  setDisplay: (d: Partial<Pick<BasemapStore, 'showTerrainAbove' | 'showHeights' | 'surfaceOpacity'>>) => void
   setBasemap: (b: BasemapId) => void
   setProjection: (p: ProjectionId) => void
   /** Cycle 1× → 2× → 3× → 1×. */
@@ -54,6 +61,10 @@ export const useBasemapStore = create<BasemapStore>((set) => ({
   basemap: 'streets',
   projection: 'globe',
   verticalExaggeration: 1,
+  showTerrainAbove: true,
+  showHeights: true,
+  surfaceOpacity: 1,
+  setDisplay: (d) => set(d),
   setBasemap: (basemap) => set({ basemap }),
   setProjection: (projection) => set({ projection }),
   cycleVerticalExaggeration: () =>

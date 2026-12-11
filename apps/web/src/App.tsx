@@ -1,6 +1,7 @@
 import { PanelLeft, PanelRight } from 'lucide-react'
-import { lazy, Suspense, useState } from 'react'
+import { lazy, Suspense, useState, type CSSProperties } from 'react'
 import RunwayPanel from '@/components/RunwayPanel'
+import RunwaySummary from '@/components/RunwaySummary'
 import SurfacePanel from '@/components/SurfacePanel'
 import SaveProjectBar from '@/components/SaveProjectBar'
 import ProjectsDrawer from '@/components/ProjectsDrawer'
@@ -49,11 +50,13 @@ export default function App() {
 
   // Panels stay mounted when closed: unmounting them would drop typed values and the runway.
   const panelCls = (side: Side, width: string) =>
-    `${isOpen(side) ? 'flex' : 'hidden'} ${width} shrink-0 flex-col bg-neutral-900 ` +
-    (side === 'left' ? 'border-r border-neutral-800 ' : 'border-l border-neutral-800 ') +
-    (narrow
-      ? `absolute inset-y-0 z-30 max-w-[calc(100%-3rem)] shadow-2xl ${side === 'left' ? 'left-0' : 'right-0'}`
-      : '')
+    `${isOpen(side) ? 'flex' : 'hidden'} ${width} glass absolute top-18 bottom-2 z-30 flex-col overflow-hidden rounded-3xl ` +
+    (side === 'left' ? 'left-2' : 'right-2') +
+    (narrow ? ' max-w-[calc(100%-3rem)]' : '')
+
+  // Space the docked panels take from the map: its controls and credits move out of the way.
+  const inset = (side: Side, rem: number) => (!narrow && docked[side] ? `${rem + 1}rem` : '0.5rem')
+  const insets = { '--map-left': inset('left', 18), '--map-right': inset('right', 20) } as CSSProperties
 
   const panelToggle = (side: Side, name: string, Icon: typeof PanelLeft) => (
     <button
@@ -70,12 +73,13 @@ export default function App() {
   )
 
   return (
-    <div className="flex h-full w-full flex-col bg-neutral-950 text-neutral-100">
-      <header className="flex h-12 shrink-0 items-center gap-1 border-b border-neutral-800 bg-neutral-900 px-2">
+    <div className="relative h-full w-full bg-neutral-950 text-neutral-100" style={insets}>
+      <header className="glass absolute inset-x-2 top-2 z-40 flex h-14 items-center gap-1 rounded-full px-3">
         {panelToggle('left', 'Runway', PanelLeft)}
         <h1 className="mx-2 hidden text-sm font-semibold whitespace-nowrap sm:block">OLS Calculator</h1>
         <NewProjectButton onReset={() => { setSession((n) => n + 1); setDirection(0) }} />
         <SaveProjectBar classification={cls} code={code} arpElevation={Number.isFinite(runwayInput?.arpElevation) ? runwayInput!.arpElevation : 0} />
+        <RunwaySummary cls={cls} code={code} />
         <div className="ml-auto flex items-center gap-1">
           <ProjectsDrawer />
           <ExportButton />
@@ -83,9 +87,9 @@ export default function App() {
         </div>
       </header>
 
-      <main className="relative flex min-h-0 flex-1">
-        <aside aria-label="Runway" className={panelCls('left', 'w-64')}>
-          <h2 className="panel-title shrink-0 border-b border-neutral-800 px-3 py-2">Runway</h2>
+      <main className="absolute inset-0">
+        <aside aria-label="Runway" className={panelCls('left', 'w-72')}>
+          <h2 className="panel-title shrink-0 border-b border-white/10 px-4 py-3">Runway</h2>
           <RunwayPanel
             key={session}
             direction={direction}
@@ -99,13 +103,13 @@ export default function App() {
         </aside>
 
         <Suspense
-          fallback={<div className="hint grid flex-1 place-items-center">Loading map…</div>}
+          fallback={<div className="hint grid h-full place-items-center">Loading map…</div>}
         >
-          <MapView className="min-w-0 flex-1" />
+          <MapView className="h-full w-full" />
         </Suspense>
 
         <aside aria-label="Surfaces" className={panelCls('right', 'w-80')}>
-          <div className="flex shrink-0 items-baseline justify-between border-b border-neutral-800 px-3 py-2">
+          <div className="flex shrink-0 items-baseline justify-between border-b border-white/10 px-4 py-3">
             <h2 className="panel-title">Surfaces</h2>
             <p className="hint tabular-nums">{calculatedCount} calculated</p>
           </div>

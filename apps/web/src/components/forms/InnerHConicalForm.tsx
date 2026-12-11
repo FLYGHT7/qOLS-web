@@ -50,11 +50,11 @@ export default function InnerHConicalForm({ runway, hasRunway, rules, cls, code 
   return (
     <div className="space-y-2">
       <ElevationFields runway={runway} hasRunway={hasRunway} show={['arp']} />
-      <hr className="border-neutral-800" />
+      <hr className="border-white/10" />
       <p className="pt-1 text-xs font-semibold text-neutral-200">Inner Horizontal</p>
       <NumInput label="Radius" value={ihRadiusM} unit="m" onChange={setIhRadiusM} />
       <NumInput label="Height" value={ihHeightM} clearable unit="m" step={0.1} onChange={setIhHeightM} />
-      <hr className="border-neutral-800" />
+      <hr className="border-white/10" />
       <p className="pt-1 text-xs font-semibold text-neutral-200">Conical</p>
       <NumInput label="Radius" value={conicRadiusM} unit="m" onChange={setConicRadiusM} />
       <NumInput label="Height" value={conicHeightM} unit="m" onChange={setConicHeightM} />

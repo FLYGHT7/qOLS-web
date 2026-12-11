@@ -101,8 +101,8 @@ export default function ProjectsDrawer() {
         ref={menuRef}
         popover="auto"
         onToggle={(e) => { if (e.newState === 'open') fetchProjects() }}
-        className="fixed inset-auto top-12 right-2 m-0 max-h-[60vh] w-80 max-w-[calc(100vw-1rem)] overflow-y-auto
-                   rounded-lg border border-neutral-700 bg-neutral-900 text-neutral-100 shadow-xl"
+        className="fixed inset-auto top-18 right-2 m-0 max-h-[60vh] w-80 max-w-[calc(100vw-1rem)] overflow-y-auto
+                   glass rounded-2xl text-neutral-100"
       >
         {error && <p role="alert" className="px-3 py-2 text-xs text-red-300">{error}</p>}
         {loading && <p className="hint px-3 py-3">Loading…</p>}
@@ -110,7 +110,7 @@ export default function ProjectsDrawer() {
           <p className="hint px-3 py-3">No saved projects yet. Calculate a surface, name the project and save it.</p>
         )}
         {!loading && projects.map((p) => (
-          <div key={p.id} className="flex items-center gap-2 border-b border-neutral-800 px-3 py-2 last:border-0">
+          <div key={p.id} className="flex items-center gap-2 border-b border-white/10 px-3 py-2 last:border-0">
             <div className="min-w-0 flex-1">
               <p className="truncate text-xs font-medium">{p.name}</p>
               <p className="hint">{p.classification} · Code {p.code} · EPSG:{p.wkid}</p>

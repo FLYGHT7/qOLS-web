@@ -31,6 +31,21 @@ describe('api (no database)', () => {
     assert.equal((await fetch(`${base}/api/rules/bad.name`)).status, 400)
   })
 
+  it('finds an airport by code and by name without accents', async () => {
+    const search = async (q: string) =>
+      ((await (await fetch(`${base}/api/airports?q=${q}`)).json()) as { matches: { icao: string }[] }).matches
+    assert.equal((await search('mhtg'))[0].icao, 'MHTG')
+    assert.ok((await search('toncontin')).some((m) => m.icao === 'MHTG'))
+    assert.equal((await fetch(`${base}/api/airports?q=a`)).status, 400)
+  })
+
+  it('returns an airport with its runway ends', async () => {
+    const res = await fetch(`${base}/api/airports/MHTG`)
+    const airport = (await res.json()) as { runways: { ends: { ident: string; lat: number }[] }[] }
+    assert.deepEqual(airport.runways[0].ends.map((e) => e.ident), ['02', '20'])
+    assert.equal((await fetch(`${base}/api/airports/ZZZZ`)).status, 404)
+  })
+
   it('calculates a valid outer horizontal surface', async () => {
     const res = await post({ surface: 'outerHorizontal', params: { arpPoint: { x: 0, y: 0, z: 0 }, radiusM: 15000, heightM: 150 } })
     assert.equal(res.status, 200)

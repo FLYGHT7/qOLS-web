@@ -59,9 +59,10 @@ export class SurfaceLayers {
     wkid: number,
     height: HeightTransform,
     order: readonly SurfaceType[],
+    opacity = 1,
   ): LayerId[] {
     const ids = order.flatMap((type) => layersOf(results, type))
-    const key = `${wkid}|${height.geoidN}|${height.exaggeration}|${height.relativeHeight}`
+    const key = `${wkid}|${height.geoidN}|${height.exaggeration}|${height.relativeHeight}|${opacity}`
     const { remove, create } = diffLayers(this.layers, results, key, ids)
     if (create.length) {
       // Geometry is built during the next render: measure sync() → first frame that shows it.
@@ -73,7 +74,7 @@ export class SurfaceLayers {
     }
     for (const id of remove) this.remove(id)
     for (const id of create) {
-      this.layers.set(id, this.build(typeOf(id), results[id]!, key, wkid, height))
+      this.layers.set(id, this.build(typeOf(id), results[id]!, key, wkid, height, opacity))
     }
     // Keep render order (first = bottom) after rebuilding some layers.
     if (create.length) {
@@ -105,10 +106,10 @@ export class SurfaceLayers {
     this.viewer.scene.primitives.remove(this.root)
   }
 
-  private build(type: SurfaceType, features: SurfaceFeature[], key: string, wkid: number, height: HeightTransform): Layer {
+  private build(type: SurfaceType, features: SurfaceFeature[], key: string, wkid: number, height: HeightTransform, opacity: number): Layer {
     const style = layerStyles[type]
     const fillColor = Cesium.ColorGeometryInstanceAttribute.fromColor(
-      Cesium.Color.fromCssColorString(style['fill-color']).withAlpha(style['fill-opacity']),
+      Cesium.Color.fromCssColorString(style['fill-color']).withAlpha(style['fill-opacity'] * opacity),
     )
     const lineColor = Cesium.ColorGeometryInstanceAttribute.fromColor(
       Cesium.Color.fromCssColorString(style['fill-outline-color']),

@@ -4,6 +4,8 @@ import { parseRunwayGeoJSON } from '@/lib/parseRunwayGeoJSON'
 import { crsDef, implausibleReason, isSupportedWkid, SUPPORTED_CRS_HINT } from '@/map/projection'
 import InputLayersPanel from './InputLayersPanel'
 import CoordinateInput from './CoordinateInput'
+import AirportSearch from './AirportSearch'
+import Section from './Section'
 import RunwayCoordinates from './RunwayCoordinates'
 import { thresholdSide, type RunwayInput } from '@ols/geometry'
 import type { RunwayClassification, AerodromeCode } from '@/types/api'
@@ -27,15 +29,16 @@ interface Props {
   onCodeChange: (c: AerodromeCode) => void
 }
 
-type InputMode = 'coords' | 'draw' | 'upload'
+type InputMode = 'airport' | 'coords' | 'draw' | 'upload'
 
 export default function RunwayPanel({ direction, onDirectionChange, onDetectDirection, cls, onClsChange, code, onCodeChange }: Props) {
   const setRunwayInput = useLayerStore((s) => s.setRunwayInput)
   const setSR = useLayerStore((s) => s.setSpatialReferenceWkid)
   const runwayInput = useLayerStore((s) => s.runwayInput)
   const wkid = useLayerStore((s) => s.spatialReferenceWkid)
+  const source = useLayerStore((s) => s.runwaySource)
 
-  const [mode, setMode] = useState<InputMode>('coords')
+  const [mode, setMode] = useState<InputMode>('airport')
   const [error, setError] = useState<string | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
 
@@ -71,17 +74,26 @@ export default function RunwayPanel({ direction, onDirectionChange, onDetectDire
   }
 
   return (
-    <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-3">
-      <div role="group" aria-label="Runway input" className="grid grid-cols-3 gap-1">
-        <button type="button" className="btn" aria-pressed={mode === 'coords'} onClick={() => setMode('coords')}>
+    <div className="min-h-0 flex-1 overflow-y-auto">
+      <Section title="Position">
+      <div role="group" aria-label="Runway input" className="segmented grid grid-cols-4">
+        <button type="button" className="btn px-1" aria-pressed={mode === 'airport'} onClick={() => setMode('airport')}>
+          Airport
+        </button>
+        <button type="button" className="btn px-1" aria-pressed={mode === 'coords'} onClick={() => setMode('coords')}>
           Coords
         </button>
-        <button type="button" className="btn" aria-pressed={mode === 'draw'} onClick={() => setMode('draw')}>
+        <button type="button" className="btn px-1" aria-pressed={mode === 'draw'} onClick={() => setMode('draw')}>
           Draw
         </button>
-        <button type="button" className="btn" aria-pressed={mode === 'upload'} onClick={() => setMode('upload')}>
+        <button type="button" className="btn px-1" aria-pressed={mode === 'upload'} onClick={() => setMode('upload')}>
           GeoJSON
         </button>
+      </div>
+
+      <div className={mode === 'airport' ? 'space-y-3' : 'hidden'}>
+        <AirportSearch onDetectDirection={onDetectDirection} />
+        {runwayInput && source && <RunwayCoordinates runway={runwayInput} />}
       </div>
 
       {/* Hidden, not unmounted: typed coordinates survive a look at the other tabs. */}
@@ -123,8 +135,8 @@ export default function RunwayPanel({ direction, onDirectionChange, onDetectDire
             onDrop={handleDrop}
             onDragOver={(e) => e.preventDefault()}
             onClick={() => fileRef.current?.click()}
-            className="w-full rounded-lg border border-dashed border-neutral-600 p-3 text-center
-                       transition-colors hover:border-blue-500 hover:bg-neutral-800"
+            className="w-full rounded-2xl border border-dashed border-white/25 p-3 text-center
+                       transition-colors hover:border-accent hover:bg-white/10"
           >
             <span className="block text-xs text-neutral-100">
               {runwayInput ? 'Replace GeoJSON' : 'Drop or click to load GeoJSON'}
@@ -150,18 +162,26 @@ export default function RunwayPanel({ direction, onDirectionChange, onDetectDire
         </div>
       )}
 
-      <div className="space-y-3 border-t border-neutral-800 pt-4">
+      </Section>
+
+      <Section title="Operation">
         <fieldset className="space-y-1">
           <legend className="mb-1 text-xs text-neutral-300">Landing / take-off direction</legend>
-          <div className="grid grid-cols-2 gap-1">
+          <div className="segmented grid grid-cols-2">
             <button type="button" className="btn" aria-pressed={direction === 0} onClick={() => onDirectionChange(0)}>
-              THR 1 → THR 2
+              {source ? `RWY ${source.idents[0]}` : 'THR 1 → THR 2'}
             </button>
             <button type="button" className="btn" aria-pressed={direction === -1} onClick={() => onDirectionChange(-1)}>
-              THR 2 → THR 1
+              {source ? `RWY ${source.idents[1]}` : 'THR 2 → THR 1'}
             </button>
           </div>
         </fieldset>
+        {source && runwayInput && source.displaced[direction === 0 ? 0 : 1] > 0 && thresholdSide(runwayInput) !== direction && (
+          <p className="text-xs text-amber-300">
+            RWY {source.idents[direction === 0 ? 0 : 1]} has a displaced threshold. Press{' '}
+            {source.idents[direction === 0 ? 0 : 1]} under Airport to use it.
+          </p>
+        )}
 
         <label className="block space-y-1 text-xs text-neutral-300">
           <span>Classification</span>
@@ -178,7 +198,7 @@ export default function RunwayPanel({ direction, onDirectionChange, onDetectDire
 
         <fieldset>
           <legend className="mb-1 text-xs text-neutral-300">Aerodrome code</legend>
-          <div className="grid grid-cols-4 gap-1">
+          <div className="segmented grid grid-cols-4">
             {CODES.map((c) => (
               <button type="button" key={c} className="btn" aria-pressed={code === c} onClick={() => onCodeChange(c)}>
                 {c}
@@ -186,7 +206,7 @@ export default function RunwayPanel({ direction, onDirectionChange, onDetectDire
             ))}
           </div>
         </fieldset>
-      </div>
+      </Section>
     </div>
   )
 }

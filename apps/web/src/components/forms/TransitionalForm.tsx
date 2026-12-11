@@ -36,7 +36,7 @@ export default function TransitionalForm({ runway, hasRunway, rules, cls, code }
   return (
     <div className="space-y-2">
       <ElevationFields runway={runway} hasRunway={hasRunway} show={['start', 'end', 'arp']} />
-      <hr className="border-neutral-800" />
+      <hr className="border-white/10" />
       <NumInput label="Width App" value={p.approachWidthM} unit="m" onChange={(v) => set('approachWidthM', v)} />
       <NumInput label="Slope" value={p.transitionSlopePct} unit="%" step={0.1} onChange={(v) => set('transitionSlopePct', v)} />
       <CalculateButton type="transitional" missing={missingElevations(runway, ['start', 'end', 'arp'])} disabled={!hasRunway} onClick={calculate} />

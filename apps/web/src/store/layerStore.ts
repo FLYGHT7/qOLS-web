@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { thresholdSide, type RunwayInput } from '@ols/geometry'
 import { terrainElevations, type TerrainSamples } from '@/map/terrainCheck'
+import type { RunwaySource } from '@/lib/airportRunway'
 
 interface LayerState {
   /** Parsed runway data from GeoJSON upload. Null until a file is loaded. */
@@ -23,6 +24,9 @@ interface LayerState {
   /** Terrain heights at the runway and threshold; null until measured. */
   terrainSamples: TerrainSamples | null
   setTerrainSamples: (samples: TerrainSamples | null) => void
+  /** Airport the runway points were loaded from; null once they are drawn, typed or from a file. */
+  runwaySource: RunwaySource | null
+  setRunwaySource: (source: RunwaySource | null) => void
 }
 
 const samePoint = (a?: { x: number; y: number }, b?: { x: number; y: number }) => a?.x === b?.x && a?.y === b?.y
@@ -51,6 +55,8 @@ export const useLayerStore = create<LayerState>()((set) => ({
   geoidN: 0,
   geoidReady: false,
   terrainSamples: null,
+  runwaySource: null,
+  setRunwaySource: (runwaySource) => set({ runwaySource }),
 
   // Measurements belong to the points they were taken at: moving them discards them.
   setRunwayInput: (input) =>
@@ -64,11 +70,12 @@ export const useLayerStore = create<LayerState>()((set) => ({
         runwayInput: input,
         terrainSamples: moved ? null : s.terrainSamples,
         geoidReady: movedThreshold ? false : s.geoidReady,
+        runwaySource: moved ? null : s.runwaySource,
       }
       return { ...next, ...withTerrain({ ...next, geoidN: s.geoidN }) }
     }),
   setSpatialReferenceWkid: (wkid) => set({ spatialReferenceWkid: wkid }),
-  clearRunway: () => set({ runwayInput: null }),
+  clearRunway: () => set({ runwayInput: null, runwaySource: null }),
   setElevations: ({ start, end, arp }) =>
     set(({ runwayInput: r }) =>
       r
