@@ -1,5 +1,5 @@
 {
-  "name": "arcgis-ols",
+  "name": "qols-web",
   "private": true,
   "engines": {
     "node": "^26.0.0"
