@@ -1,0 +1,39 @@
+services:
+    # Backend - Express API (backend/src/index.ts)
+    - type: web
+      name: ols-backend
+      env: node
+      plan: free
+      region: oregon
+      buildCommand: npm install && npm run build -w backend
+      startCommand: npm run start -w backend
+      healthCheckPath: /health
+      envVars:
+          - key: NODE_VERSION
+            value: 20.18.0
+          - key: FRONTEND_URL
+            # After the frontend's first deploy, replace with its onrender.com URL
+            # (comma-separate if you also want to allow a custom domain).
+            value: http://localhost:5173
+
+    # Frontend - Vite/React static site
+    - type: web
+      name: ols-frontend
+      env: static
+      buildCommand: npm install && npm run build -w frontend
+      staticPublishPath: frontend/dist
+      envVars:
+          - key: VITE_API_URL
+            # Set this to the backend service URL once it's deployed,
+            # e.g. https://ols-backend.onrender.com
+            sync: false
+          - key: VITE_SUPABASE_URL
+            sync: false
+          - key: VITE_SUPABASE_ANON_KEY
+            sync: false
+          - key: VITE_CESIUM_ION_TOKEN
+            sync: false
+      routes:
+          - type: rewrite
+            source: /*
+            destination: /index.html
